@@ -1,0 +1,21 @@
+# Secrets and local configuration (NEVER commit)
+.env
+secrets/
+*.pem
+*.key
+
+# Backups and database dumps (large, may contain data)
+backups/*
+!backups/.gitkeep
+*.dmp
+*.bak
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# OS / editor
+Thumbs.db
+.DS_Store
+.vscode/
