@@ -16,3 +16,9 @@
 | First image pull duration (network dependent) | 39 min 27 s | 2026-12-02 |
 | Image size on disk (unpacked) | 13.8 GB | 2026-12-02 |
 | Image digest (pinned reference) | sha256:f988b0c04c4c386cd306a2a914c0d7a9702d83acc31b064a28ad8eb6278a8fba | 2026-12-02 |
+
+## Docker cleanup (2026-12-02)
+
+Command: docker builder prune -a (build cache only; no image, container or volume removed).
+Result: build cache 6.155 GB -> 0; images 49.37 GB -> 29.24 GB; oracle19c still Up (healthy); image free:23.26.3.0 still present.
+Note: this explains the difference with the baseline screenshot 01-environment-check.png, taken before the cleanup.
