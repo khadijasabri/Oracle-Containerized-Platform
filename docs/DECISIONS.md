@@ -15,3 +15,4 @@
 |-----------|-------|------|
 | First image pull duration (network dependent) | 39 min 27 s | 2026-12-02 |
 | Image size on disk (unpacked) | 13.8 GB | 2026-12-02 |
+| Image digest (pinned reference) | sha256:f988b0c04c4c386cd306a2a914c0d7a9702d83acc31b064a28ad8eb6278a8fba | 2026-12-02 |
