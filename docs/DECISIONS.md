@@ -22,3 +22,18 @@
 Command: docker builder prune -a (build cache only; no image, container or volume removed).
 Result: build cache 6.155 GB -> 0; images 49.37 GB -> 29.24 GB; oracle19c still Up (healthy); image free:23.26.3.0 still present.
 Note: this explains the difference with the baseline screenshot 01-environment-check.png, taken before the cleanup.
+
+## Baseline before Project 20 deployment (2026-12-02, evidence: docs/screenshots/01-environment-check.png)
+
+Values below were measured before the Docker cleanup described above.
+
+| Resource | Value |
+|----------|-------|
+| Docker Engine / Compose | 28.5.1 / v2.40.3-desktop.1 |
+| Git | 2.49.0.windows.1 |
+| CPUs / memory available to Docker | 8 / 8,245,645,312 bytes (about 7.7 GiB) |
+| Free disk space C: / D: | 49.6 GB / 457.6 GB |
+| Docker images (4) | 49.37 GB |
+| Docker volumes (1, oracle19c-data) | 4.251 GB |
+| Docker build cache | 6.155 GB |
+| Existing container oracle19c | Up, healthy, port 1521, left untouched |
