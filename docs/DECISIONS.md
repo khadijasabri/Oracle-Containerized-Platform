@@ -37,3 +37,19 @@ Values below were measured before the Docker cleanup described above.
 | Docker volumes (1, oracle19c-data) | 4.251 GB |
 | Docker build cache | 6.155 GB |
 | Existing container oracle19c | Up, healthy, port 1521, left untouched |
+
+## Findings from the first deployment (2026-12-03)
+
+| ID | Type | Description | Evidence |
+|----|------|-------------|----------|
+| D-05 (verified) | Finding | With a new named volume, the startup canary ran after "DATABASE IS READY TO USE!"; the setup canary did not run | docs/screenshots/07-init-scripts-test.png |
+| D-06 | Decision | Admin password supplied as a Compose secret (file /run/secrets/oracle_pwd) built from the ORACLE_PWD variable of .env | docker-compose.yml |
+| D-07 | Finding | Archived redo logs are written under dbs, a symbolic link into the volume (/opt/oracle/oradata/dbconfig/FREE/dbs) | docs/screenshots/08b-archivelog-and-secret.png |
+| A5 check | Verified | Password value absent from docker inspect; ORACLE_PWD value length is 0 in both container and image configuration | docs/screenshots/08b-archivelog-and-secret.png |
+| P-02 | Observation | One ORA-01017 on a first login attempt, then successful logins with the same command; cause not established | terminal history |
+
+| Indicator | Value |
+|-----------|-------|
+| Time from "docker compose up" to healthy (first start, 5 s polling) | 28 s |
+| Container memory about 11 s after start (instant value, not an average) | 2.522 GiB |
+| Database log mode / force logging | ARCHIVELOG / YES |
