@@ -53,3 +53,22 @@ Values below were measured before the Docker cleanup described above.
 | Time from "docker compose up" to healthy (first start, 5 s polling) | 28 s |
 | Container memory about 11 s after start (instant value, not an average) | 2.522 GiB |
 | Database log mode / force logging | ARCHIVELOG / YES |
+
+## Findings from user initialization (2026-12-03)
+
+| ID | Type | Description | Evidence |
+|----|------|-------------|----------|
+| D-08 | Decision | Initialization split in two parts: a single shell orchestrator in init/startup (run by the image at every start) and SQL files in init/sql (not run by the image); application password read from a second Compose secret (app_user_pwd); canary scripts removed after proving D-05 | docker-compose.yml, init/ |
+| V-01 | Verified | Prerequisites checked before writing the script: tablespace USERS exists in FREEPDB1 and is the default permanent tablespace; application user name read from .env | docs/screenshots/08c-init-prechecks.png |
+| P-02 (updated) | Observation | ORA-01017 for pdbadmin at 20:17:44: cause not established. Three ORA-01017 for app_user between 21:33 and 21:35: password mistyped (reported by the student); the fourth attempt returned ORA-01045, which is only raised after successful authentication | terminal history |
+| P-03 | Problem | The GRANT was never executed and the log still said "completed successfully": the SQL file had no final newline, so the EXIT line appended by the shell joined the last statement. Also, DBMS_OUTPUT messages were missing because ALTER SESSION SET CONTAINER resets session settings. Fix: newline forced after the file content; SET SERVEROUTPUT ON moved after the container switch. Both symptoms disappeared after the fix (applied together) | docs/screenshots/12a-grant-bug-before.png, 12b-grant-bug-after.png |
+| P-04 | Observation | Listener warnings "TNS-12535 / ORA-3136 inbound connection timed out" at 21:34:50 and 21:37:16 on 127.0.0.1, during the period of interrupted login attempts; probable cause is abandoned password prompts, not demonstrated | docs/test-results/init-user.log |
+| T-01 | Test passed | Least privilege: app_user cannot create users (ORA-01031) | docs/screenshots/10-least-privilege-test.png |
+| T-02 | Test passed | Restart: init script replayed without error, application user not duplicated; password values absent from log and docker inspect | docs/screenshots/11-idempotence-restart.png |
+| G-01 | Gap | The user creation branch of the corrected script has not yet run (the user already existed); to be tested on a new volume | planned |
+| G-02 | Evidence note | The first automatic run (21:30:59, defective script version) is captured in docs/screenshots/09a-first-init-run-defective.png: 29 s start, log without the "application user created" line, existing application user. The privilege listing is cut off, so it does not prove the missing GRANT by itself (see 12a and 12b). A screenshot of the corrected script creating the user (09b) remains to be produced by the new-volume test | docs/screenshots/09a-first-init-run-defective.png |
+
+| Indicator | Value |
+|-----------|-------|
+| Duration of the init script (log timestamps, 1 s resolution) | about 1 s (21:47:56 to 21:47:57) |
+| Init finished by the first poll showing healthy (3 s polling, 29 s after up) | yes; relative order of init and healthy not resolved at this resolution |

@@ -6,15 +6,19 @@ services:
     image: ${ORACLE_IMAGE}
     container_name: ${ORACLE_CONTAINER_NAME}
     restart: unless-stopped
+    environment:
+      # Not a secret: only the name of the application user
+      APP_USER: ${APP_USER}
     ports:
       # Published on the loopback interface only: not reachable from the network
       - "127.0.0.1:${ORACLE_HOST_PORT}:1521"
     secrets:
       - oracle_pwd
+      - app_user_pwd
     volumes:
       - oracle-data:/opt/oracle/oradata
-      - ./init/setup:/opt/oracle/scripts/setup:ro
       - ./init/startup:/opt/oracle/scripts/startup:ro
+      - ./init/sql:/opt/oracle/init-sql:ro
     networks:
       - oracle-net
     healthcheck:
@@ -34,3 +38,5 @@ networks:
 secrets:
   oracle_pwd:
     environment: ORACLE_PWD
+  app_user_pwd:
+    environment: APP_USER_PASSWORD
