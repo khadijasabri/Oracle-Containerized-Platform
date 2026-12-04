@@ -72,3 +72,19 @@ Values below were measured before the Docker cleanup described above.
 |-----------|-------|
 | Duration of the init script (log timestamps, 1 s resolution) | about 1 s (21:47:56 to 21:47:57) |
 | Init finished by the first poll showing healthy (3 s polling, 29 s after up) | yes; relative order of init and healthy not resolved at this resolution |
+
+## Findings from schema and seed data (2026-12-04)
+
+| ID | Type | Description | Evidence |
+|----|------|-------------|----------|
+| T-03 | Test passed | First run of 02, 03 and 99: 3 tables, 1 index, 5 customers and 8 orders loaded; 7 verification checks PASS | docs/screenshots/13-tables-and-seed-data.png |
+| T-04 | Test passed | Application user queries: 5 customers, 8 orders, per-customer totals recomputed by hand and matching | docs/screenshots/14-app-user-queries.png |
+| T-05 | Test passed | Second run: both MERGE report 0 rows, counts unchanged (5 and 8), verification passes | docs/screenshots/15-seed-idempotent.png |
+| O-01 | Observation | CREATE TABLE IF NOT EXISTS prints "Table created." even when the table already exists; idempotence is proven by unchanged counts, not by this message | docs/screenshots/15-seed-idempotent.png |
+| E-01 | Environment | Docker is reachable from WSL Ubuntu (wsl -e docker version returns 28.5.1) | terminal history |
+| D-09 | Decision | 99-verify-init.sql raises an error (non-zero exit) when the user, privileges, tables or seed data are missing; it checks that no ANY privilege and no DBA role are granted | init/sql/99-verify-init.sql |
+
+| Indicator | Value |
+|-----------|-------|
+| Init duration, first run (log timestamps, 1 s resolution) | about 3 s |
+| Init duration, second run | about 1 s |
