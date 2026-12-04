@@ -88,3 +88,13 @@ Values below were measured before the Docker cleanup described above.
 |-----------|-------|
 | Init duration, first run (log timestamps, 1 s resolution) | about 3 s |
 | Init duration, second run | about 1 s |
+
+## Findings from the readiness marker (2026-12-04)
+
+| ID | Type | Description | Evidence |
+|----|------|-------------|----------|
+| D-10 | Decision | Health check now requires the image check AND the marker /tmp/platform-ready, created by the orchestrator only if all SQL scripts succeed; retries lowered from 10 to 3 | docker-compose.yml, init/startup/01-init-platform.sh |
+| T-06 | Test passed (limited) | After --force-recreate, 7 polls (2 s): marker=False/health=starting six times, then marker=True/health=healthy; healthy never observed without the marker. First check exit=1 (22:07:59), first success started 0.34 s before init completion, so strict ordering is not proven at this resolution | docs/screenshots/17-healthcheck-ordering.png |
+| O-02 | Observation | Time to healthy varies between runs: 28 s, 38 s and 23 s (single runs, 2-3 s polling); cause of the spread not established, repeated measurements needed | docs/DECISIONS.md |
+| L-01 | Limitation | The marker is removed at the start of the orchestrator; after a plain "docker compose restart" the filesystem is kept, so a stale marker can exist until the init starts. --force-recreate gives a clean /tmp | init/startup/01-init-platform.sh |
+| D-11 | Correction | The planned incident "remove a privilege and see unhealthy" does not apply: the health check detects a closed database or an incomplete initialization, not configuration drift | planning |

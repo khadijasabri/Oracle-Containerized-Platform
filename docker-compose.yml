@@ -22,10 +22,11 @@ services:
     networks:
       - oracle-net
     healthcheck:
-      test: ["CMD-SHELL", "\"$$SCRIPT_BASE_DIR/$$CHECK_DB_FILE\" >/dev/null || exit 1"]
+      # Healthy = image check (database open, PDBs READ WRITE) AND our initialization finished
+      test: ["CMD-SHELL", "\"$$SCRIPT_BASE_DIR/$$CHECK_DB_FILE\" >/dev/null && test -f /tmp/platform-ready || exit 1"]
       interval: 15s
       timeout: 30s
-      retries: 10
+      retries: 3
       start_period: 300s
 
 volumes:
