@@ -98,3 +98,13 @@ Values below were measured before the Docker cleanup described above.
 | O-02 | Observation | Time to healthy varies between runs: 28 s, 38 s and 23 s (single runs, 2-3 s polling); cause of the spread not established, repeated measurements needed | docs/DECISIONS.md |
 | L-01 | Limitation | The marker is removed at the start of the orchestrator; after a plain "docker compose restart" the filesystem is kept, so a stale marker can exist until the init starts. --force-recreate gives a clean /tmp | init/startup/01-init-platform.sh |
 | D-11 | Correction | The planned incident "remove a privilege and see unhealthy" does not apply: the health check detects a closed database or an incomplete initialization, not configuration drift | planning |
+
+## Findings from the readiness marker incident test (2026-12-04)
+
+| ID | Type | Description | Evidence |
+|----|------|-------------|----------|
+| T-07 | Test passed | Marker removed in the running container: healthy for 43 s, unhealthy at 45 s (MTTD 45 s, polling every 2-3 s, single run); health check interval 15 s with 3 retries | docs/screenshots/18-marker-removal-incident-MTTD.png |
+| T-08 | Test passed | Repair by re-running the orchestrator (VERIFY OK): healthy at 19 s on the last polling reading (MTTR about 19 s, single run); includes about 3 s of script run and the wait for the next 15 s check | docs/screenshots/18-marker-removal-incident-MTTR.png |
+| O-03 | Observation | The container was not restarted by Docker while unhealthy (uptime 11 min since the 22:08 recreation); the restart policy acts on process exit, not on health status | terminal output, screenshot 18 MTTD |
+| O-04 | Observation | The MTTR screenshot prints "MTTR (s): 25": that value includes the delay between the end of the loop and the next command; the loop reading (19 s) is the one to use | docs/screenshots/18-marker-removal-incident-MTTR.png |
+| L-02 | Limitation | No automatic recovery: Docker marks the container unhealthy but does not restart it; the incident was simulated by deleting the marker, not a real database failure | planning |
