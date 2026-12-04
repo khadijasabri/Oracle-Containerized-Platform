@@ -6,6 +6,8 @@ services:
     image: ${ORACLE_IMAGE}
     container_name: ${ORACLE_CONTAINER_NAME}
     restart: unless-stopped
+    # Measured clean stop: 4.5 s on a small database; the margin avoids a forced kill on a larger one
+    stop_grace_period: 120s
     environment:
       # Not a secret: only the name of the application user
       APP_USER: ${APP_USER}
@@ -28,6 +30,24 @@ services:
       timeout: 30s
       retries: 3
       start_period: 300s
+
+  # Test application: separate container, started on demand (docker compose run --rm app)
+  app:
+    build: ./app
+    image: oracle-platform-app:1.0
+    profiles: ["app"]
+    depends_on:
+      oracle-db:
+        condition: service_healthy
+    environment:
+      DB_HOST: oracle-db
+      DB_PORT: "1521"
+      DB_SERVICE: ${ORACLE_SERVICE}
+      DB_USER: ${APP_USER}
+    secrets:
+      - app_user_pwd
+    networks:
+      - oracle-net
 
 volumes:
   oracle-data:

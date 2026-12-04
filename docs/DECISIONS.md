@@ -108,3 +108,30 @@ Values below were measured before the Docker cleanup described above.
 | O-03 | Observation | The container was not restarted by Docker while unhealthy (uptime 11 min since the 22:08 recreation); the restart policy acts on process exit, not on health status | terminal output, screenshot 18 MTTD |
 | O-04 | Observation | The MTTR screenshot prints "MTTR (s): 25": that value includes the delay between the end of the loop and the next command; the loop reading (19 s) is the one to use | docs/screenshots/18-marker-removal-incident-MTTR.png |
 | L-02 | Limitation | No automatic recovery: Docker marks the container unhealthy but does not restart it; the incident was simulated by deleting the marker, not a real database failure | planning |
+
+## Persistence test (2026-12-04, acceptance criterion A3)
+
+| ID | Type | Description | Evidence |
+|----|------|-------------|----------|
+| T-09 | Test passed | Row app_events #1 written at 22:40:16, container stopped then removed (docker compose down, volume kept), new container created (ID 86e72b35ecc2 -> 3955e6a14c29); the same row was read back, customers=5, orders=8, VERIFY OK | docs/screenshots/19a-persistence-before.png, 19b-persistence-stop-down.png, 20-persistence-after.png |
+| O-05 | Observation | Exit code 143 after docker compose stop is SIGTERM (128+15); logs show "ORACLE instance shut down." so the shutdown was clean | docs/screenshots/19b-persistence-stop-down.png |
+| D-12 | Decision | stop_grace_period set to 120 s as a margin; measured clean stop was 4.5 s on a small database, not tested under load | docker-compose.yml |
+| L-03 | Limitation | The test covers a clean stop only; an abrupt kill (crash) is not covered yet | planned incident test |
+
+| Indicator | Value |
+|-----------|-------|
+| Clean stop duration (docker compose stop, single run) | 4.8 s |
+| Time to healthy after container recreation, volume kept (2 s polling, single run) | 18 s |
+| Volume size (docker system df -v, before the stop) | 4.69 GB |
+
+## Python test application (2026-12-04, acceptance criterion A2)
+
+| ID | Type | Description | Evidence |
+|----|------|-------------|----------|
+| D-13 | Decision | Test application in a separate container (profile "app", started with docker compose run), connects to oracle-db:1521 over the Compose network, password read from the app_user_pwd secret file, non-root user, waits for the database through depends_on service_healthy | docker-compose.yml, app/ |
+| D-14 | Decision | python-oracledb 26.2.0 (thin mode, no Oracle client): most recent version listed by pip index on 2026-12-04 | app/requirements.txt |
+| T-10 | Test passed | First run (event_id 2, 23:04:50): connection on the first attempt, insert and read back, 5 customers, 8 orders, top customer Demo Cedar Telecom (3100), exit code 0. Screenshots were taken afterwards from the terminal history of the same session | docs/screenshots/21a-app-build.png, 22-app-run.png |
+| T-11 | Test passed | A5 for the application image: password absent from image configuration and history (search target length 17, so not an empty string), image runs as appuser, size 228 MB. Taken after the first run (screenshot 21a does not contain these checks) | docs/screenshots/21b-app-secret-check.png |
+| O-06 | Observation | Adding stop_grace_period recreated the database container; the volume was kept, data intact (identity counter continued: persistence row 1, application row 2) | docs/screenshots/22-app-run.png |
+| O-07 | Observation | Logs written with ">" in PowerShell 5.1 are UTF-16 (first bytes 255,254), which git grep cannot search; password checks on first-startup.log and init-user.log were redone with Select-String: no password found, with positive controls returning True | terminal output |
+| L-04 | Limitation | The base image is referenced by tag (python:3.12-slim), not by digest; the digest resolved at build time was sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 | docs/screenshots/21a-app-build.png |
