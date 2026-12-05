@@ -170,3 +170,12 @@ Values below were measured before the Docker cleanup described above.
 | L-06 | Limitation | backup.sh compares file sizes between container and host but computes the SHA-256 on the host copy only; a same-size corruption during the copy would not be detected | scripts/backup.sh |
 | L-07 | Limitation | No retention policy: backups accumulate in ./backups and in the backup volume | planned |
 | L-08 | Limitation | The backup is a logical export of one schema; users, grants and the DIRECTORY object are not in it and are rebuilt by the init scripts, so a restore needs an initialized platform first | to be tested |
+
+## Restore script dry run (2026-12-05)
+
+| ID | Type | Description | Evidence |
+|----|------|-------------|----------|
+| D-21 | Decision | restore.sh refuses a dump whose SHA-256 does not match, copies the dump from the host into the backup volume (the host copy is the independent one), imports as the application user through a temporary parameter file, then compares the row count of every table with the export log | scripts/restore.sh |
+| T-15 | Test passed (limited) | Dry run on the intact database with the dump of 18:03:42: checksum verified, impdp 56 s, whole script 75 s, ORDERS 8, CUSTOMERS 5, APP_EVENTS 2 rows all matching the export log, temporary parameter file removed, no password in the output (positive control True) | docs/screenshots/27-restore-script-dryrun.png |
+| L-09 | Limitation | The dry run replaced tables with identical copies of themselves, so it proves the mechanics but not the recovery of lost data; the incident test is the real proof | planned incident test |
+| O-13 | Observation | impdp took 56 s for three tiny tables; cause not established, like the 1 min 30 s of the export | docs/screenshots/27-restore-script-dryrun.png |
