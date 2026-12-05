@@ -8,6 +8,9 @@ services:
     restart: unless-stopped
     # Measured clean stop: 4.5 s on a small database; the margin avoids a forced kill on a larger one
     stop_grace_period: 120s
+    depends_on:
+      backup-init:
+        condition: service_completed_successfully
     environment:
       # Not a secret: only the name of the application user
       APP_USER: ${APP_USER}
@@ -21,6 +24,8 @@ services:
       - oracle-data:/opt/oracle/oradata
       - ./init/startup:/opt/oracle/scripts/startup:ro
       - ./init/sql:/opt/oracle/init-sql:ro
+      # Separate volume for backups: survives the loss of oracle-data
+      - oracle-backup:/backup
     networks:
       - oracle-net
     healthcheck:
@@ -30,6 +35,16 @@ services:
       timeout: 30s
       retries: 3
       start_period: 300s
+
+  # One-shot helper: the backup volume is created root-owned; give it to the oracle user
+  backup-init:
+    image: ${ORACLE_IMAGE}
+    user: root
+    restart: "no"
+    network_mode: "none"
+    command: ["chown", "oracle:oinstall", "/backup"]
+    volumes:
+      - oracle-backup:/backup
 
   # Test application: separate container, started on demand (docker compose run --rm app)
   app:
@@ -51,6 +66,7 @@ services:
 
 volumes:
   oracle-data:
+  oracle-backup:
 
 networks:
   oracle-net:

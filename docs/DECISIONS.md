@@ -135,3 +135,15 @@ Values below were measured before the Docker cleanup described above.
 | O-06 | Observation | Adding stop_grace_period recreated the database container; the volume was kept, data intact (identity counter continued: persistence row 1, application row 2) | docs/screenshots/22-app-run.png |
 | O-07 | Observation | Logs written with ">" in PowerShell 5.1 are UTF-16 (first bytes 255,254), which git grep cannot search; password checks on first-startup.log and init-user.log were redone with Select-String: no password found, with positive controls returning True | terminal output |
 | L-04 | Limitation | The base image is referenced by tag (python:3.12-slim), not by digest; the digest resolved at build time was sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 | docs/screenshots/21a-app-build.png |
+
+## Backup storage preparation (2026-12-05)
+
+| ID | Type | Description | Evidence |
+|----|------|-------------|----------|
+| D-15 | Decision | Separate named volume oracle-backup mounted on /backup, so that a loss of oracle-data does not destroy the backups | docker-compose.yml |
+| D-16 | Decision | One-shot service backup-init (root, no network) gives /backup to oracle:oinstall; oracle-db depends on it with service_completed_successfully; the permission fix is automated instead of manual, for reproducibility | docker-compose.yml, docs/screenshots/24-backup-volume-permissions.png |
+| T-12 | Test passed | expdp, impdp and rman exist in the image; /backup was root-owned (cannot be written by oracle) before the fix; after the fix: oracle:oinstall and write-ok | docs/screenshots/23-backup-volume-and-tools.png, 24-backup-volume-permissions.png |
+| O-08 | Observation | The 46 s to healthy measured at the volume addition includes stopping the old container and recreating it; not comparable to the 18-38 s startup readings | docs/screenshots/23-backup-volume-and-tools.png |
+| O-09 | Observation | On the run that added backup-init, the database container was not recreated (already running), so the start order backup-init then oracle-db was not exercised; to be tested on a clean clone | docs/screenshots/24-backup-volume-permissions.png |
+| O-10 | Observation | A local connection to the PDB without password works with: docker exec -e ORACLE_PDB_SID=FREEPDB1 ... sqlplus "/ as sysdba" (CON_NAME = FREEPDB1) | docs/screenshots/24-backup-volume-permissions.png |
+| L-05 | Limitation | docker compose down -v removes every declared volume, including oracle-backup; a Docker volume is not an independent copy. A third copy outside Docker (./backups on the host) is required | planned |
