@@ -158,3 +158,15 @@ Values below were measured before the Docker cleanup described above.
 | P-05 | Problem | expdp app_user@//localhost:1521/FREEPDB1 returned UDE-00002 without asking for a password and wrote nothing to /backup; the account was OPEN and tnsping worked; the form app_user@FREEPDB1 worked immediately. Cause not proven (probably the connect string syntax) | terminal history |
 | T-13 | Test passed | Manual schema export: ORDERS 8 rows, CUSTOMERS 5 rows, APP_EVENTS 2 rows, job successfully completed, /backup/manual_test.dmp | docs/screenshots/25b-datapump-manual-export.png |
 | O-11 | Observation | The export job reported 1 min 43 s elapsed for three tiny tables; cause not established; to be re-measured with the automated script | docs/screenshots/25b-datapump-manual-export.png |
+
+## Automated backup (2026-12-05)
+
+| ID | Type | Description | Evidence |
+|----|------|-------------|----------|
+| D-20 | Decision | backup.sh runs expdp as the application user; the password goes through a temporary parameter file (umask 077) deleted on exit, never on a command line; the dump is copied outside Docker to ./backups with a SHA-256 file; one line per operation is appended to backups/backup.log | scripts/backup.sh |
+| T-14 | Test passed | backup.sh run twice: exit code 0, dumps of 516096 bytes (ORDERS 8, CUSTOMERS 5, APP_EVENTS 2 rows), sha256sum -c OK for both, temporary parameter file removed afterwards, no password in the console output or in the backup logs (positive control returned True). Expdp job 1 min 38 s and 1 min 31 s; whole script 114 s and 107 s | docs/screenshots/26a-backup-script-run.png, 26b-backup-script-checks.png, 25c-datapump-files.png |
+| O-11 (updated) | Observation | The export takes about 1 min 30 s for three tiny tables; typing the password is not the cause (the script types none); cause not established | docs/screenshots/26a-backup-script-run.png |
+| O-12 | Observation | First script run, with the 2>&1 redirection done on the PowerShell side, printed the output as red NativeCommandError text although the exit code was 0 and the files were correct; probable cause is PowerShell 5.1 handling of native stderr; the redirection is now done inside bash; the first screenshot was not kept | terminal history |
+| L-06 | Limitation | backup.sh compares file sizes between container and host but computes the SHA-256 on the host copy only; a same-size corruption during the copy would not be detected | scripts/backup.sh |
+| L-07 | Limitation | No retention policy: backups accumulate in ./backups and in the backup volume | planned |
+| L-08 | Limitation | The backup is a logical export of one schema; users, grants and the DIRECTORY object are not in it and are rebuilt by the init scripts, so a restore needs an initialized platform first | to be tested |
