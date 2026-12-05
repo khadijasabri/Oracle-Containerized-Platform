@@ -1,0 +1,135 @@
+﻿**********************
+Début de la transcription Windows PowerShell
+Heure de début : 20261205224749
+Nom d'utilisateur : DESKTOP-846RBFK\HP PROBOOK 650 G4
+Utilisateur runAs :  DESKTOP-846RBFK\HP PROBOOK 650 G4
+Nom de la configuration : 
+Ordinateur : DESKTOP-846RBFK (Microsoft Windows NT 10.0.26200.0)
+Application hôte : C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe
+ID de processus : 8080
+PSVersion: 5.1.26100.9818
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.9818
+BuildVersion: 10.0.26100.9818
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+Transcription démarrée, le fichier de sortie est D:\Oracle-Containerized-Platform\docs\test-results\incident-transcript.txt
+PS D:\Oracle-Containerized-Platform> docker volume ls
+
+PS D:\Oracle-Containerized-Platform> docker ps --format "table {{.Names}}\t{{.Status}}"
+
+PS D:\Oracle-Containerized-Platform> $stamp1 = Get-Date -Format "yyyy-MM-dd HH:mm:ss"
+PS D:\Oracle-Containerized-Platform> @"
+ALTER SESSION SET CONTAINER = FREEPDB1;
+ALTER SESSION SET CURRENT_SCHEMA = app_user;
+INSERT INTO app_events (event_source, message) VALUES ('incident-test', 'BEFORE-BACKUP row written at $stamp1');
+COMMIT;
+"@ | docker exec -i oracle-free-dev sqlplus -s "/ as sysdba"
+
+PS D:\Oracle-Containerized-Platform> $bk = wsl bash -c "bash scripts/backup.sh 2>&1"
+PS D:\Oracle-Containerized-Platform> $bk | Select-Object -Last 2
+
+BACKUP [22:49:24]: done: app_20261205T224751Z.dmp, 516096 bytes, sha256 3a31651f50753a8e..., 93s
+PS D:\Oracle-Containerized-Platform> "Backup exit code: " + $LASTEXITCODE
+Backup exit code: 0
+PS D:\Oracle-Containerized-Platform> $backupEnd = Get-Date
+PS D:\Oracle-Containerized-Platform> $dumpName = ((Get-Content backups\backup.log | Where-Object { $_ -match ' OK dump=' } | Select-Object -Last 1) -replace '.* OK dump=([^ ]+) .*','$1')
+PS D:\Oracle-Containerized-Platform> "Dump to restore: [$dumpName]"
+Dump to restore: [app_20261205T224751Z.dmp]
+PS D:\Oracle-Containerized-Platform> $stamp2 = Get-Date -Format "yyyy-MM-dd HH:mm:ss"
+PS D:\Oracle-Containerized-Platform> @"
+ALTER SESSION SET CONTAINER = FREEPDB1;
+ALTER SESSION SET CURRENT_SCHEMA = app_user;
+INSERT INTO app_events (event_source, message) VALUES ('incident-test', 'AFTER-BACKUP row written at $stamp2');
+COMMIT;
+SET LINESIZE 200
+COL event_source FORMAT A18
+COL message FORMAT A60
+SELECT event_id, event_source, message FROM app_events ORDER BY event_id;
+"@ | docker exec -i oracle-free-dev sqlplus -s "/ as sysdba"
+
+PS D:\Oracle-Containerized-Platform> $base = $dumpName -replace '\.dmp$',''
+PS D:\Oracle-Containerized-Platform> Get-ChildItem "backups\$base*" | Format-Table Name, Length
+
+Name                            Length
+----                            ------
+app_20261205T224751Z.dmp        516096
+app_20261205T224751Z.dmp.sha256     91
+app_20261205T224751Z_export.log   1919
+
+
+PS D:\Oracle-Containerized-Platform> wsl bash -c "cd backups && sha256sum -c $dumpName.sha256"
+
+PS D:\Oracle-Containerized-Platform> Select-String -Path "backups\${base}_export.log" -Pattern "exported"
+
+backups\app_20261205T224751Z_export.log:23:. . exported "APP_USER"."ORDERS"                           7.7 KB       8 rows
+backups\app_20261205T224751Z_export.log:24:. . exported "APP_USER"."CUSTOMERS"                        7.2 KB       5 rows
+backups\app_20261205T224751Z_export.log:25:. . exported "APP_USER"."APP_EVENTS"                       6.7 KB       3 rows
+
+
+PS D:\Oracle-Containerized-Platform> $lossTime = Get-Date
+PS D:\Oracle-Containerized-Platform> $rto = [Diagnostics.Stopwatch]::StartNew()
+PS D:\Oracle-Containerized-Platform> docker compose down -v
+
+PS D:\Oracle-Containerized-Platform> docker volume ls
+
+PS D:\Oracle-Containerized-Platform> docker ps -a --format "table {{.Names}}\t{{.Status}}"
+
+PS D:\Oracle-Containerized-Platform> "RPO observed (s): " + [math]::Round(($lossTime - $backupEnd).TotalSeconds)
+RPO observed (s): 620
+PS D:\Oracle-Containerized-Platform> docker compose up -d
+
+PS D:\Oracle-Containerized-Platform> do { Start-Sleep -Seconds 2; $h = docker inspect --format "{{.State.Health.Status}}" oracle-free-dev } until ($h -eq "healthy" -or $rto.Elapsed.TotalMinutes -gt 10)
+PS D:\Oracle-Containerized-Platform> "Healthy after (s): " + [math]::Round($rto.Elapsed.TotalSeconds)
+Healthy after (s): 117
+PS D:\Oracle-Containerized-Platform> docker compose ps -a
+
+PS D:\Oracle-Containerized-Platform> docker compose logs oracle-db | Select-String -Pattern "application user|VERIFY OK|completed successfully|ERROR"
+
+oracle-free-dev  | application user created
+oracle-free-dev  | VERIFY PASS: application user exists and is OPEN
+oracle-free-dev  | VERIFY OK: all checks passed
+oracle-free-dev  | PLATFORM-INIT [23:01:40]: completed successfully
+
+
+PS D:\Oracle-Containerized-Platform> @"
+ALTER SESSION SET CONTAINER = FREEPDB1;
+ALTER SESSION SET CURRENT_SCHEMA = app_user;
+SELECT COUNT(*) AS customers FROM customers;
+SELECT COUNT(*) AS orders FROM orders;
+SELECT COUNT(*) AS events FROM app_events;
+"@ | docker exec -i oracle-free-dev sqlplus -s "/ as sysdba"
+
+PS D:\Oracle-Containerized-Platform> $rs = wsl bash -c "bash scripts/restore.sh $dumpName 2>&1"
+PS D:\Oracle-Containerized-Platform> $rs | Select-String -Pattern "RESTORE"
+
+RESTORE [23:02:44]: checksum verified for app_20261205T224751Z.dmp
+RESTORE [23:02:45]: importing schema app_user from /backup/app_20261205T224751Z.dmp
+RESTORE [23:04:14]: VERIFY PASS: ORDERS has 8 rows
+RESTORE [23:04:14]: VERIFY PASS: CUSTOMERS has 5 rows
+RESTORE [23:04:15]: VERIFY PASS: APP_EVENTS has 3 rows
+RESTORE [23:04:15]: restore complete: app_20261205T224751Z.dmp, 91s
+
+
+PS D:\Oracle-Containerized-Platform> "Restore exit code: " + $LASTEXITCODE
+Restore exit code: 0
+PS D:\Oracle-Containerized-Platform> $rto.Stop()
+PS D:\Oracle-Containerized-Platform> "RTO (s): " + [math]::Round($rto.Elapsed.TotalSeconds)
+RTO (s): 271
+PS D:\Oracle-Containerized-Platform> @"
+ALTER SESSION SET CONTAINER = FREEPDB1;
+ALTER SESSION SET CURRENT_SCHEMA = app_user;
+SET LINESIZE 200
+COL event_source FORMAT A18
+COL message FORMAT A60
+SELECT event_id, event_source, message FROM app_events ORDER BY event_id;
+"@ | docker exec -i oracle-free-dev sqlplus -s "/ as sysdba"
+
+PS D:\Oracle-Containerized-Platform> Stop-Transcript
+**********************
+Fin de la transcription Windows PowerShell
+Heure de fin : 20261205230504
+**********************

@@ -179,3 +179,17 @@ Values below were measured before the Docker cleanup described above.
 | T-15 | Test passed (limited) | Dry run on the intact database with the dump of 18:03:42: checksum verified, impdp 56 s, whole script 75 s, ORDERS 8, CUSTOMERS 5, APP_EVENTS 2 rows all matching the export log, temporary parameter file removed, no password in the output (positive control True) | docs/screenshots/27-restore-script-dryrun.png |
 | L-09 | Limitation | The dry run replaced tables with identical copies of themselves, so it proves the mechanics but not the recovery of lost data; the incident test is the real proof | planned incident test |
 | O-13 | Observation | impdp took 56 s for three tiny tables; cause not established, like the 1 min 30 s of the export | docs/screenshots/27-restore-script-dryrun.png |
+
+## Incident test: loss of both volumes, rebuild and restore (2026-12-05)
+
+| ID | Type | Description | Evidence |
+|----|------|-------------|----------|
+| D-22 | Decision | RTO is measured from the start of "docker compose down -v" to the end of restore.sh including its row count check (target 10 min). The observed RPO is the time between the end of the backup and the loss; the policy RPO is the interval between backups | docs/DECISIONS.md |
+| T-16 | Test passed | Full loss of oracle-platform_oracle-data and oracle-platform_oracle-backup. oracle19c-data and the oracle19c container were not affected. Rebuild with docker compose up: healthy at 117 s, "application user created", VERIFY OK, 5 customers, 8 orders, 0 events. restore.sh from the host copy (dump of 22:47:51): checksum verified, 91 s, ORDERS 8, CUSTOMERS 5, APP_EVENTS 3. The BEFORE-BACKUP row was recovered; the AFTER-BACKUP row, written after the backup, was lost as expected. RTO 271 s against a 600 s target (single run) | docs/screenshots/28a1-incident-before-loss.png, 28a2-incident-before-loss.png, 28b1-incident-loss-and-rebuild.png, 28b2-incident-loss-and-rebuild.png, 28c-incident-restore.png, docs/test-results/incident-transcript.txt |
+| O-14 | Observation | RTO breakdown, derived from log timestamps and not separately timed: about 117 s rebuild to healthy, about 59 s of manual checks before restore.sh, 91 s restore. A scripted recovery would remove the manual part | docs/test-results/incident-transcript.txt |
+| O-15 | Observation | The observed RPO of 620 s mostly reflects the time spent reading the outputs before the simulated loss; the data actually lost was one row written 1 s after the backup | docs/screenshots/28a2-incident-before-loss.png |
+| O-16 | Observation | Time to healthy on new volumes: 117 s here against 28 s at the first deployment; backup-init reported 42.9 s against 1.8 s earlier; cause not established | docs/screenshots/28b1-incident-loss-and-rebuild.png |
+| O-17 | Observation | wsl forwards the console input: lines pasted after a wsl command were absorbed and displayed out of order in screenshot 28c, then re-run one by one; wsl commands must be run separately | docs/screenshots/28c-incident-restore.png |
+| G-01 (closed) | Closed | The user creation branch of the corrected init script ran on new volumes: "application user created" | docs/screenshots/28b1-incident-loss-and-rebuild.png |
+| G-02 (closed) | Closed | Screenshot 09b is replaced by 28b1, which shows the first creation of the user by the corrected script | docs/screenshots/28b1-incident-loss-and-rebuild.png |
+| L-10 | Limitation | Backups are launched by hand; no schedule exists, so the real RPO is the time since the last manual backup | planned |
