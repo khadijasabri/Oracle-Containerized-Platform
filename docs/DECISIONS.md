@@ -147,3 +147,14 @@ Values below were measured before the Docker cleanup described above.
 | O-09 | Observation | On the run that added backup-init, the database container was not recreated (already running), so the start order backup-init then oracle-db was not exercised; to be tested on a clean clone | docs/screenshots/24-backup-volume-permissions.png |
 | O-10 | Observation | A local connection to the PDB without password works with: docker exec -e ORACLE_PDB_SID=FREEPDB1 ... sqlplus "/ as sysdba" (CON_NAME = FREEPDB1) | docs/screenshots/24-backup-volume-permissions.png |
 | L-05 | Limitation | docker compose down -v removes every declared volume, including oracle-backup; a Docker volume is not an independent copy. A third copy outside Docker (./backups on the host) is required | planned |
+
+## First Data Pump export (2026-12-05)
+
+| ID | Type | Description | Evidence |
+|----|------|-------------|----------|
+| D-17 | Decision | Indicator targets defined BEFORE the restore test: RTO 10 min or less (volume destroyed to data restored and verified); RPO 24 h maximum (on-demand backups); integrity 100 percent (row counts and file checksum). The earlier measurements (startup time, MTTD, MTTR) were taken before this formal definition | docs/DECISIONS.md |
+| D-18 | Decision | The export runs as the application user (least privilege): exporting one's own schema needs no administrator account, and a compromised backup script cannot reach more than that schema | init/sql/04-create-backup-directory.sql |
+| D-19 | Decision | The Data Pump DIRECTORY object backup_dir (/backup) is created by an idempotent init script (CREATE OR REPLACE) | init/sql/04-create-backup-directory.sql, docs/screenshots/25a-datapump-directory.png |
+| P-05 | Problem | expdp app_user@//localhost:1521/FREEPDB1 returned UDE-00002 without asking for a password and wrote nothing to /backup; the account was OPEN and tnsping worked; the form app_user@FREEPDB1 worked immediately. Cause not proven (probably the connect string syntax) | terminal history |
+| T-13 | Test passed | Manual schema export: ORDERS 8 rows, CUSTOMERS 5 rows, APP_EVENTS 2 rows, job successfully completed, /backup/manual_test.dmp | docs/screenshots/25b-datapump-manual-export.png |
+| O-11 | Observation | The export job reported 1 min 43 s elapsed for three tiny tables; cause not established; to be re-measured with the automated script | docs/screenshots/25b-datapump-manual-export.png |
