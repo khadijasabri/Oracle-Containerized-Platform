@@ -1,0 +1,171 @@
+**********************
+Début de la transcription Windows PowerShell
+Heure de début : 20261206150834
+Nom d'utilisateur : <host>\<user>
+Utilisateur runAs :  <host>\<user>
+Nom de la configuration : 
+Ordinateur : <host> (Microsoft Windows NT 10.0.26300.0)
+Application hôte : C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe
+ID de processus : 2884
+PSVersion: 5.1.26100.9818
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.9818
+BuildVersion: 10.0.26100.9818
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+Transcription démarrée, le fichier de sortie est D:\Oracle-Containerized-Platform\docs\test-results\clean-clone-transcript.txt
+PS D:\> cd D:\Oracle-Containerized-Platform
+PS D:\Oracle-Containerized-Platform> docker stats --no-stream
+
+PS D:\Oracle-Containerized-Platform> docker compose stop
+
+PS D:\Oracle-Containerized-Platform> docker ps --format "table {{.Names}}\t{{.Status}}"
+
+PS D:\Oracle-Containerized-Platform> docker volume ls
+
+PS D:\Oracle-Containerized-Platform> mkdir D:\clone-test | Out-Null
+PS D:\Oracle-Containerized-Platform> cd D:\clone-test
+PS D:\clone-test> $sw = [Diagnostics.Stopwatch]::StartNew()
+PS D:\clone-test> git clone https://github.com/khadijasabri/Oracle-Containerized-Platform.git platform
+
+PS D:\clone-test> $tClone = $sw.Elapsed.TotalSeconds
+PS D:\clone-test> cd platform
+PS D:\clone-test\platform> git log --oneline -1
+
+PS D:\clone-test\platform> git status -sb
+
+PS D:\clone-test\platform> "Clone time (s): " + [math]::Round($tClone,1)
+Clone time (s): 6.8
+PS D:\clone-test\platform> "Is there a .env in the clone? (expect False): " + (Test-Path .env)
+Is there a .env in the clone? (expect False): False
+PS D:\clone-test\platform> Get-ChildItem -Name
+app
+backups
+docs
+init
+scripts
+tests
+.env.example
+.gitattributes
+.gitignore
+docker-compose.yml
+PS D:\clone-test\platform> function New-Pwd { "Aa1" + (-join ((48..57)+(65..90)+(97..122) | Get-Random -Count 17 | ForEach-Object { [char]$_ })) }
+PS D:\clone-test\platform> $c = Get-Content .env.example
+PS D:\clone-test\platform> $c = $c -replace '^COMPOSE_PROJECT_NAME=.*', 'COMPOSE_PROJECT_NAME=oracle-clone'
+PS D:\clone-test\platform> $c = $c -replace '^ORACLE_CONTAINER_NAME=.*', 'ORACLE_CONTAINER_NAME=oracle-clone-dev'
+PS D:\clone-test\platform> $c = $c -replace '^ORACLE_HOST_PORT=.*', 'ORACLE_HOST_PORT=1523'
+PS D:\clone-test\platform> $c = $c -replace '^ORACLE_PWD=.*', ('ORACLE_PWD=' + (New-Pwd))
+PS D:\clone-test\platform> $c = $c -replace '^APP_USER_PASSWORD=.*', ('APP_USER_PASSWORD=' + (New-Pwd))
+PS D:\clone-test\platform> [IO.File]::WriteAllText((Join-Path (Get-Location) ".env"), (($c -join "`n") + "`n"), (New-Object System.Text.UTF8Encoding $false))
+PS D:\clone-test\platform> $tEnv = $sw.Elapsed.TotalSeconds
+PS D:\clone-test\platform> Select-String -Path .env -Pattern "^(COMPOSE_PROJECT_NAME|ORACLE_CONTAINER_NAME|ORACLE_HOST_PORT|ORACLE_SERVICE|APP_USER|ORACLE_IMAGE|SQLCL_IMAGE)=" | ForEach-Object { $_.Line }
+ORACLE_IMAGE=container-registry.oracle.com/database/free:23.26.3.0
+COMPOSE_PROJECT_NAME=oracle-clone
+ORACLE_CONTAINER_NAME=oracle-clone-dev
+ORACLE_HOST_PORT=1523
+ORACLE_SERVICE=FREEPDB1
+APP_USER=app_user
+SQLCL_IMAGE=container-registry.oracle.com/database/sqlcl:26.3.0
+PS D:\clone-test\platform> "Placeholders left (expect False): " + [bool](Select-String -Path .env -Pattern "change_me" -Quiet)
+Placeholders left (expect False): False
+PS D:\clone-test\platform> git check-ignore -v .env
+
+PS D:\clone-test\platform> git status -sb
+
+PS D:\clone-test\platform> docker compose --profile app --profile tools config --quiet
+
+PS D:\clone-test\platform> docker compose config | Select-String -Pattern "^name:|container_name:|published:|host_ip:"
+
+name: oracle-clone
+    container_name: oracle-clone-dev
+        host_ip: 127.0.0.1
+        published: "1523"
+
+
+PS D:\clone-test\platform> $tUp = [Diagnostics.Stopwatch]::StartNew()
+PS D:\clone-test\platform> docker compose up -d
+
+PS D:\clone-test\platform> do { Start-Sleep -Seconds 2; $h = docker inspect --format "{{.State.Health.Status}}" oracle-clone-dev } until ($h -eq "healthy" -or $tUp.Elapsed.TotalMinutes -gt 10)
+PS D:\clone-test\platform> "Time up -> healthy (s): " + [math]::Round($tUp.Elapsed.TotalSeconds)
+Time up -> healthy (s): 52
+PS D:\clone-test\platform> "Total since the start of the clone (s): " + [math]::Round($sw.Elapsed.TotalSeconds)
+Total since the start of the clone (s): 107
+PS D:\clone-test\platform> docker compose ps -a
+
+PS D:\clone-test\platform> docker compose logs oracle-db | Select-String -Pattern "application user|VERIFY OK|completed successfully|ERROR"
+
+oracle-clone-dev  | application user created
+oracle-clone-dev  | VERIFY PASS: application user exists and is OPEN
+oracle-clone-dev  | VERIFY OK: all checks passed
+oracle-clone-dev  | PLATFORM-INIT [15:13:23]: completed successfully
+
+
+PS D:\clone-test\platform> docker stats --no-stream
+
+PS D:\clone-test\platform> $q1 = ((Get-Content .env | Where-Object { $_ -like 'ORACLE_PWD=*' }) -replace '^ORACLE_PWD=','')
+PS D:\clone-test\platform> $q2 = ((Get-Content .env | Where-Object { $_ -like 'APP_USER_PASSWORD=*' }) -replace '^APP_USER_PASSWORD=','')
+PS D:\clone-test\platform> $o = cmd /c "docker compose --profile app run --rm -T app < NUL 2>&1"
+PS D:\clone-test\platform> $o
+ Container oracle-clone-dev  Running
+ Container oracle-clone-backup-init-1  Starting
+ Container oracle-clone-backup-init-1  Started
+ Container oracle-clone-backup-init-1  Waiting
+ Container oracle-clone-backup-init-1  Exited
+APP [15:16:54]: connected to oracle-db:1521/FREEPDB1 as app_user (attempt 1)
+APP [15:16:54]: database version 23.26.3.0.0, session user APP_USER, container FREEPDB1
+APP [15:16:54]: insert committed
+APP [15:16:55]: read back: event_id=1 message='inserted by python app, token 1e8489d23bfd'
+APP [15:16:55]: business data: 5 customers, 8 orders
+APP [15:16:55]: top customer by order amount: Demo Cedar Telecom (3100)
+APP [15:16:55]: test completed successfully
+PS D:\clone-test\platform> "App exit code (expect 0): " + $LASTEXITCODE
+App exit code (expect 0): 0
+PS D:\clone-test\platform> $s = cmd /c "docker compose --profile tools run --rm -T --entrypoint sh sqlcl /opt/oracle/sql_scripts/sqlcl-run.sh /opt/oracle/sql_scripts/connection-test.sql < NUL 2>&1"
+PS D:\clone-test\platform> $s
+ Container oracle-clone-dev  Running
+ Container oracle-clone-backup-init-1  Starting
+ Container oracle-clone-backup-init-1  Started
+ Container oracle-clone-backup-init-1  Waiting
+ Container oracle-clone-backup-init-1  Exited
+
+[1mCONNECTED_USER[m    [1mCONTAINER[m
+_________________ ____________
+APP_USER          FREEPDB1
+
+   [1mCUSTOMERS[m    [1mORDERS[m
+____________ _________
+           5         8
+
+[1mRESULT[m
+________________
+SQLCL TEST OK
+PS D:\clone-test\platform> "SQLcl exit code (expect 0): " + $LASTEXITCODE
+SQLcl exit code (expect 0): 0
+PS D:\clone-test\platform> "Positive control, expect True: " + [bool]($s | Select-String -SimpleMatch "SQLCL TEST OK")
+Positive control, expect True: True
+PS D:\clone-test\platform> "Clone admin password in outputs: " + [bool](($o + $s) | Select-String -SimpleMatch $q1)
+Clone admin password in outputs: False
+PS D:\clone-test\platform> "Clone app password in outputs:   " + [bool](($o + $s) | Select-String -SimpleMatch $q2)
+Clone app password in outputs:   False
+PS D:\clone-test\platform> Test-NetConnection 127.0.0.1 -Port 1523 | Select-Object ComputerName, RemotePort, TcpTestSucceeded
+
+ComputerName RemotePort TcpTestSucceeded
+------------ ---------- ----------------
+127.0.0.1          1523             True
+
+
+PS D:\clone-test\platform> Get-NetTCPConnection -LocalPort 1523 -State Listen | Select-Object LocalAddress, LocalPort
+
+LocalAddress LocalPort
+------------ ---------
+127.0.0.1         1523
+
+
+PS D:\clone-test\platform> Stop-Transcript
+**********************
+Fin de la transcription Windows PowerShell
+Heure de fin : 20261206151841
+**********************
