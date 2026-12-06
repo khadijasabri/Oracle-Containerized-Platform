@@ -234,3 +234,17 @@ Values below were measured before the Docker cleanup described above.
 | O-23 | Observation | Total time 107 s from the start of the clone includes about 48 s of manual typing (derived: 107 - 52 - 6.8) | docs/screenshots/30b-clean-clone-deploy.png |
 | L-13 | Limitation | The clone test ran on the development machine with the images already in cache (the 39 min 27 s first pull is excluded) and without a README: the commands were known to the tester; not verified on another host | docs/DECISIONS.md |
 | L-14 | Limitation | The host name and Windows user name in the PowerShell transcript headers were replaced by placeholders in clean-clone-transcript.txt; incident-transcript.txt, committed earlier, still contains them in the Git history | docs/test-results/ |
+
+## Container restart observation (2026-12-06)
+
+| ID | Type | Description | Evidence |
+|----|------|-------------|----------|
+| O-24 | Observation | oracle19c has restart policy "no" and exit code 255, stopped for about 5 hours; oracle-free-dev (restart: unless-stopped) is up and healthy. This is consistent with the O-21 hypothesis of a Docker or host restart (a container with policy "no" stays down, one with unless-stopped comes back), but the restart itself was not observed; oracle19c was left stopped | terminal output |
+
+## SQLcl through Compose and published port (2026-12-06)
+
+| ID | Type | Description | Evidence |
+|----|------|-------------|----------|
+| T-24 | Test passed | Interactive SQLcl session through the Compose service: docker compose --profile tools run --rm sqlcl app_user@oracle-db:1521/FREEPDB1; USER = APP_USER, 5 customers | docs/screenshots/31a-sqlcl-via-compose.png |
+| T-25 | Test passed | Login through the published port: a throw-away SQLcl container reached the database with app_user@host.docker.internal:1522/FREEPDB1 (connected to Oracle AI Database 26ai Free; oracle19c was stopped). No query was run in this session | docs/screenshots/31b-published-port-login.png |
+| O-25 | Observation | The port is bound to 127.0.0.1, which keeps other machines out, but a local container still reaches it through host.docker.internal; access from another machine was not tested | docs/screenshots/31b-published-port-login.png |
