@@ -193,3 +193,29 @@ Values below were measured before the Docker cleanup described above.
 | G-01 (closed) | Closed | The user creation branch of the corrected init script ran on new volumes: "application user created" | docs/screenshots/28b1-incident-loss-and-rebuild.png |
 | G-02 (closed) | Closed | Screenshot 09b is replaced by 28b1, which shows the first creation of the user by the corrected script | docs/screenshots/28b1-incident-loss-and-rebuild.png |
 | L-10 | Limitation | Backups are launched by hand; no schedule exists, so the real RPO is the time since the last manual backup | planned |
+
+## Edition limits and RMAN status (2026-12-05)
+
+| ID | Type | Description | Evidence |
+|----|------|-------------|----------|
+| E-02 | Environment | Official limits of Oracle Database Free: up to 2 CPUs for foreground processes, 2 GB of RAM (SGA and PGA combined), 12 GB of user data on disk; no patches released; no Oracle Support service requests. A third-party site giving other figures (12 GB RAM, 20 GB data, 3 PDBs) contradicts the official documentation and is not used | https://www.oracle.com/database/free/faq/, https://docs.oracle.com/en/database/oracle/oracle-database/23/xeinl/licensing-restrictions.html |
+| O-18 | Observation | The rman binary exists in the image (screenshot 23) and the database is in ARCHIVELOG with force logging (screenshot 08b); the risk noted on 2 December that RMAN would not be available did not materialise. The Lite image variant has neither RMAN nor Data Pump, per the registry page | docs/screenshots/23-backup-volume-and-tools.png |
+| L-11 | Limitation | RMAN was not tested: the recovery strategy relies on a logical Data Pump export of one schema, without point-in-time recovery and without the archived redo logs, which sit in the oracle-data volume and are lost with it | docs/DECISIONS.md |
+
+## SQLcl (2026-12-06)
+
+| ID | Type | Description | Evidence |
+|----|------|-------------|----------|
+| D-23 | Decision | SQLcl comes from the official image container-registry.oracle.com/database/sqlcl, tag 26.3.0 pinned (digest sha256:becd58a47f5e72828a2dae52db5e2c5285243206da484f19d89c68d7ac3b7441), run as a short-lived container on the Compose network and reaching the database by its service name | docs/screenshots/29a-sqlcl-image.png |
+| E-03 | Environment | SQLcl Release 26.3.0.0 Production, build 26.3.0.260.1620; entrypoint /opt/oracle/sqlcl/bin/sql, default command /nolog, working directory /opt/oracle/sql_scripts; the image contains a shell | docs/screenshots/29a-sqlcl-image.png, 29b-sqlcl-connection.png |
+| T-17 | Test passed | Interactive SQLcl session as app_user through oracle-db:1521/FREEPDB1: USER = APP_USER, 5 customers, per-customer totals identical to the hand computation, app_events rows 1 to 3 (state after the restore) | docs/screenshots/29b-sqlcl-connection.png |
+| L-12 | Limitation | The SQLcl image runs as root (uid 0, empty User field in the image configuration); it is used only as a short-lived container without published port, on the internal network | docs/screenshots/29b-sqlcl-connection.png |
+
+## SQLcl scripted tests (2026-12-06)
+
+| ID | Type | Description | Evidence |
+|----|------|-------------|----------|
+| D-24 | Decision | SQLcl is a service of the "tools" profile in docker-compose.yml (on-demand, same network, tag overridable with SQLCL_IMAGE); tests/sqlcl-run.sh reads the password from the app_user_pwd secret file and sends it to SQLcl on standard input, not as a command-line argument; this was designed, not checked with a process listing | docker-compose.yml, tests/sqlcl-run.sh |
+| T-18 | Test passed | Scripted SQLcl test as app_user: connected user APP_USER in FREEPDB1, 5 customers, 8 orders, "SQLCL TEST OK", exit code 0, password absent from the output (positive control True) | docs/screenshots/29c-sqlcl-scripted-test.png |
+| T-19 | Test passed | Negative test with a wrong password (contents of /etc/hostname): ORA-01017, no "SQLCL TEST OK", non-zero exit code (2), password absent from the output; unauthorized access is rejected and the script reports the failure | docs/screenshots/29d-sqlcl-negative-test.png |
+| O-19 | Observation | Each docker compose run of a service depending on oracle-db also showed backup-init starting and exiting; probable cause is the depends_on chain (oracle-db depends on backup-init); harmless because the chown is idempotent; not verified | docs/screenshots/29c-sqlcl-scripted-test.png |

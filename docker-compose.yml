@@ -64,6 +64,24 @@ services:
     networks:
       - oracle-net
 
+  # SQLcl client, started on demand: docker compose --profile tools run --rm sqlcl ...
+  sqlcl:
+    image: ${SQLCL_IMAGE:-container-registry.oracle.com/database/sqlcl:26.3.0}
+    profiles: ["tools"]
+    depends_on:
+      oracle-db:
+        condition: service_healthy
+    environment:
+      DB_HOST: oracle-db
+      DB_PORT: "1521"
+      DB_SERVICE: ${ORACLE_SERVICE}
+      DB_USER: ${APP_USER}
+    secrets:
+      - app_user_pwd
+    volumes:
+      - ./tests:/opt/oracle/sql_scripts:ro
+    networks:
+      - oracle-net
 volumes:
   oracle-data:
   oracle-backup:
