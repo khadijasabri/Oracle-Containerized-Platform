@@ -1,4 +1,4 @@
-# Containerized Oracle Database Platform (Project 20)
+# Containerized Oracle Database Platform 
 
 A reproducible Oracle AI Database 26ai Free environment described entirely by code: Docker Compose,
 persistent storage, automated initialization, a health check, a Python test application, an SQLcl
