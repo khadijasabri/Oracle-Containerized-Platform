@@ -261,3 +261,14 @@ Values below were measured before the Docker cleanup described above.
 | O-27 | Observation | The clean stop took 20.3 s this time against 4.5 s at the persistence test, with exit code 143 (SIGTERM, not 137); cause not established | docs/screenshots/32c-health-check-stopped.png |
 | O-28 | Observation | The last recorded backup was 339635 s old (about 94 h), above the 24 h RPO target of D-17; the script shows the age but raises no warning | docs/screenshots/32c-health-check-stopped.png |
 | L-15 | Limitation | The script checks the database as SYSDBA from inside the container; it does not test a login as the application user over the network, and the row thresholds (5 customers, 8 orders) are minimums, so missing rows fail but extra rows pass | scripts/health-check.sh |
+
+## Deliverable requirements reported by the student (2026-12-08)
+
+| ID | Type | Description | Evidence |
+|----|------|-------------|----------|
+| R-01 | Requirement (oral) | Deadlines: deliverables on 20 December, defense on 21 December; confirmed orally by the professor, written confirmation requested | message to the professor |
+| R-02 | Requirement (oral) | Screencast of the project demonstration: video file, no maximum size, no imposed duration, English voice-over to explain, no subtitles and no titles | reported by the student |
+| R-03 | Requirement (oral) | Presentation of 10 minutes; whether this includes the live demonstration is to be confirmed; reading: 3 min context and architecture, 5 min demonstration, 2 min results, then 5 min of questions as in the general guidelines | reported by the student |
+| R-04 | Requirement (oral) | "Project folder" means the set of all deliverables | reported by the student |
+| A-01 | Assumption | The screencast complements the live demonstration; the delivery mode (file or shared link) is not specified; to be confirmed | message to the professor |
+| O-29 | Observation | The README title was edited in the GitHub web editor (commit 6f59543, suffix "(Project 20)" removed); the next push was rejected (fetch first); resolved with git pull --rebase, which gave the unpushed health check commit a new hash (41e968b became 5b71973). Rule: files are edited locally only | terminal history |
