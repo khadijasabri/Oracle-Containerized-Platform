@@ -248,3 +248,16 @@ Values below were measured before the Docker cleanup described above.
 | T-24 | Test passed | Interactive SQLcl session through the Compose service: docker compose --profile tools run --rm sqlcl app_user@oracle-db:1521/FREEPDB1; USER = APP_USER, 5 customers | docs/screenshots/31a-sqlcl-via-compose.png |
 | T-25 | Test passed | Login through the published port: a throw-away SQLcl container reached the database with app_user@host.docker.internal:1522/FREEPDB1 (connected to Oracle AI Database 26ai Free; oracle19c was stopped). No query was run in this session | docs/screenshots/31b-published-port-login.png |
 | O-25 | Observation | The port is bound to 127.0.0.1, which keeps other machines out, but a local container still reaches it through host.docker.internal; access from another machine was not tested | docs/screenshots/31b-published-port-login.png |
+
+## Health check script (2026-12-09)
+
+| ID | Type | Description | Evidence |
+|----|------|-------------|----------|
+| D-25 | Decision | scripts/health-check.sh is read-only and uses local SYSDBA authentication inside the container (no password); it prints one PASS or FAIL line per check, stops at once if the container is not running, and exits 0 only if every check passes. Checks: container running, Docker health status, readiness marker, instance OPEN, FREEPDB1 READ WRITE, at least 5 customers and 8 orders, BACKUP_DIR path, backup volume writable; log mode and age of the last backup are informational | scripts/health-check.sh |
+| T-26 | Test passed | Normal state: 9 checks PASS, 2 INFO lines, HEALTH OK in 2 s, exit code 0 | docs/screenshots/32a-health-check-ok.png |
+| T-27 | Test passed | Readiness marker removed: the script reports "readiness marker missing" within about 1 s and exits 1, while Docker needs about 45 s to mark the container unhealthy (T-07); after the repair (VERIFY OK) the script exits 0 | docs/screenshots/32b-health-check-marker.png |
+| T-28 | Test passed | Database stopped (docker compose stop, exit 143, 20.3 s): the script reports the container as exited, stops the checks and exits 1; after docker compose up, healthy in 27 s and the script exits 0 | docs/screenshots/32c-health-check-stopped.png |
+| O-26 | Observation | After a repair done more than about 45 s after the marker removal, a first run of the script reported "Docker health status is unhealthy" (all other checks PASS, exit 1); a few seconds later docker inspect showed healthy with a failing streak of 0. The script reported the Docker state correctly; Docker lags behind the repair (check interval 15 s). Evidence is the terminal text only, no screenshot | terminal history |
+| O-27 | Observation | The clean stop took 20.3 s this time against 4.5 s at the persistence test, with exit code 143 (SIGTERM, not 137); cause not established | docs/screenshots/32c-health-check-stopped.png |
+| O-28 | Observation | The last recorded backup was 339635 s old (about 94 h), above the 24 h RPO target of D-17; the script shows the age but raises no warning | docs/screenshots/32c-health-check-stopped.png |
+| L-15 | Limitation | The script checks the database as SYSDBA from inside the container; it does not test a login as the application user over the network, and the row thresholds (5 customers, 8 orders) are minimums, so missing rows fail but extra rows pass | scripts/health-check.sh |
