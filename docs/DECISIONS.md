@@ -272,3 +272,27 @@ Values below were measured before the Docker cleanup described above.
 | R-04 | Requirement (oral) | "Project folder" means the set of all deliverables | reported by the student |
 | A-01 | Assumption | The screencast complements the live demonstration; the delivery mode (file or shared link) is not specified; to be confirmed | message to the professor |
 | O-29 | Observation | The README title was edited in the GitHub web editor (commit 6f59543, suffix "(Project 20)" removed); the next push was rejected (fetch first); resolved with git pull --rebase, which gave the unpushed health check commit a new hash (41e968b became 5b71973). Rule: files are edited locally only | terminal history |
+
+## Correction to R-01 (2026-12-09)
+
+| ID | Type | Description | Evidence |
+|----|------|-------------|----------|
+| A-02 | Decision | The student decided not to ask the professor for a written confirmation of the dates (20 December for the deliverables, 21 December for the defense): the project closes a module, not a degree, and the dates were confirmed orally. This replaces the "written confirmation requested" of R-01. Two points remain open and will be asked orally: whether the 10 minutes include the live demonstration, and how the screencast is delivered | docs/DECISIONS.md |
+
+## Persistence script (2026-12-09)
+
+| ID | Type | Description | Evidence |
+|----|------|-------------|----------|
+| D-26 | Decision | scripts/persistence-test.sh automates criterion A3: it refuses to run unless the platform is healthy and the data volume exists, writes a uniquely tagged row, runs docker compose down (never with -v), recreates with docker compose up -d, and checks new container, same volume (creation date), tagged row back, customers and orders unchanged; exit 0 only if everything passes | scripts/persistence-test.sh |
+| T-29 | Test passed | Persistence script: container be0d83e77f7d replaced by 45fdc1c12f6f, same data volume (created 2026-12-05T23:00:29Z), tagged row found, 5 customers and 8 orders unchanged; down took 11 s, healthy after 27 s, total 44 s, exit code 0 | docs/screenshots/33a-persistence-script.png |
+| T-30 | Test passed | The script refuses to start when the platform is not healthy (container stopped, status reported as unhealthy): message, "stopped after 0s", exit code 1, nothing destructive executed | docs/screenshots/33b-persistence-negative.png |
+| O-30 | Observation | Docker reported the status "unhealthy" for the stopped container; the script refuses every non-healthy state without distinguishing stopped from unhealthy; cause of the status not established | docs/screenshots/33b-persistence-negative.png |
+| O-31 | Observation | Running docker compose up -d from WSL after PowerShell replaced the container (new container ID), while a second up from PowerShell left it Running; probable cause: Compose sees different mount paths (D:\ against /mnt/d/) and recreates; volumes were kept; the path difference itself was not demonstrated | docs/screenshots/33c-health-after-recovery.png |
+| O-32 | Observation | Last line of screenshot 33b ("6 checks failed") comes from running health-check.sh just after docker compose up, before the container was healthy; it is expected and was repeated after healthy (33c: HEALTH OK, exit 0) | docs/screenshots/33b-persistence-negative.png, 33c-health-after-recovery.png |
+| L-16 | Limitation | Compose commands must be run from one shell: persistence-test.sh runs from WSL, so a later docker compose up -d from PowerShell recreates the container once (about 30 s, data kept) | scripts/persistence-test.sh |
+
+| Indicator | Value |
+|-----------|-------|
+| Time to healthy after docker compose down and up, kept volume (persistence script, single run) | 27 s |
+| Time to healthy after stop and start, kept volume | 27 s |
+| Clean stop duration of the database container (single runs: 4.5 s, 4.8 s, 7.3 s, 20.3 s) | 4.5 s to 20.3 s |
