@@ -296,3 +296,21 @@ Values below were measured before the Docker cleanup described above.
 | Time to healthy after docker compose down and up, kept volume (persistence script, single run) | 27 s |
 | Time to healthy after stop and start, kept volume | 27 s |
 | Clean stop duration of the database container (single runs: 4.5 s, 4.8 s, 7.3 s, 20.3 s) | 4.5 s to 20.3 s |
+
+## Abrupt kill test (2026-12-10)
+
+| ID | Type | Description | Evidence |
+|----|------|-------------|----------|
+| T-31 | Test passed | docker kill (SIGKILL, exit 137) with one committed row and one open uncommitted transaction (active transactions 1, the uncommitted row invisible to other sessions before the kill). After docker start: healthy in 22 s; committed row present (1), uncommitted row absent (0), 5 customers, 8 orders; health-check.sh exit 0. The alert log reports "Beginning crash recovery" and "Completed crash recovery"; attribution of these lines to this kill is checked with timestamps in the next entry | docs/screenshots/34a1-kill-before.png, 34a2-kill-before.png, 34b-kill-recovery.png, 34c1-kill-verification.png, 34c2-kill-verification.png, docs/test-results/kill-transcript.txt |
+| O-33 | Observation | After docker kill the container stayed exited for the 42 s observed (restarts 0, exit 137) although the policy is unless-stopped; probable cause: an explicit docker kill is treated as a manual stop; not demonstrated, and a crash of the main process was not tested | docs/screenshots/34b-kill-recovery.png |
+| O-34 | Observation | The 719 s from the kill to healthy include the delay of the operator (about 11 minutes) and are not a recovery time; the time of the platform itself is 22 s from docker start | docs/screenshots/34c1-kill-verification.png |
+| O-35 | Observation | The alert log is cumulative; the grep for crash recovery matched 8 lines of "excluding pdb ... cleanly closed" without timestamps (earlier restarts included), so the attribution to this kill needs the timestamps | docs/screenshots/34c2-kill-verification.png |
+| O-36 | Observation | A fresh backup was made before the test (dump of 20:01:53, script 130 s); the last recorded backup was 33 s old at the health check, which brought the age of the last backup back under the 24 h target of D-17 (it was about 94 h before) | docs/screenshots/34a1-kill-before.png |
+| O-37 | Observation | docker exec oracle-free-dev kill -9 1 was run after the transcript was stopped; its result is not recorded in this test | terminal history |
+| L-17 | Limitation | No automatic detection and no automatic recovery: Docker did not restart the killed container, and nothing runs health-check.sh periodically or sends an alert; after a crash a person must notice and start the container | docs/screenshots/34b-kill-recovery.png |
+
+| Indicator | Value |
+|-----------|-------|
+| Time from docker start to healthy after SIGKILL, with crash recovery (single run, 2 s polling) | 22 s |
+| Duration of backup.sh (4 runs: 114, 107, 93, 130 s) | 93 s to 130 s |
+| Duration of restore.sh (2 runs: 75 s dry run, 91 s after the loss of the volumes) | 75 s to 91 s |

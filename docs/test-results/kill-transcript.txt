@@ -1,0 +1,186 @@
+**********************
+Début de la transcription Windows PowerShell
+Heure de début : 20261210200133
+Nom d'utilisateur : <host>\<user>
+Utilisateur runAs :  <host>\<user>
+Nom de la configuration : 
+Ordinateur : <host> (Microsoft Windows NT 10.0.26300.0)
+Application hôte : C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe
+ID de processus : 2884
+PSVersion: 5.1.26100.9818
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.9818
+BuildVersion: 10.0.26100.9818
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+Transcription démarrée, le fichier de sortie est D:\Oracle-Containerized-Platform\docs\test-results\kill-transcript.txt
+PS D:\Oracle-Containerized-Platform> docker ps --format "table {{.Names}}\t{{.Status}}"
+
+PS D:\Oracle-Containerized-Platform> docker inspect --format "RestartPolicy={{.HostConfig.RestartPolicy.Name}} RestartCount={{.RestartCount}} Started={{.State.StartedAt}}" oracle-free-dev
+
+PS D:\Oracle-Containerized-Platform> $bk = wsl bash -c "bash scripts/backup.sh 2>&1"
+PS D:\Oracle-Containerized-Platform> $bk | Select-Object -Last 1
+BACKUP [20:04:03]: done: app_20261210T200153Z.dmp, 516096 bytes, sha256 3f989f7a5d15e723..., 130s
+PS D:\Oracle-Containerized-Platform> "Backup exit code (expect 0): " + $LASTEXITCODE
+Backup exit code (expect 0): 0
+PS D:\Oracle-Containerized-Platform> $hc = wsl bash -c "bash scripts/health-check.sh 2>&1"
+PS D:\Oracle-Containerized-Platform> $hc | Select-String -Pattern "FAIL|HEALTH OK|last recorded"
+
+HEALTH INFO: last recorded backup: 2026-12-10T20:04:03Z (33s ago)
+HEALTH OK: all checks passed in 5s
+
+
+PS D:\Oracle-Containerized-Platform> "Health exit code (expect 0): " + $LASTEXITCODE
+Health exit code (expect 0): 0
+PS D:\Oracle-Containerized-Platform> $tokC = "kill-committed-" + (Get-Date -Format "HHmmss")
+PS D:\Oracle-Containerized-Platform> @"
+ALTER SESSION SET CONTAINER = FREEPDB1;
+INSERT INTO app_user.app_events (event_source, message) VALUES ('kill-test', '$tokC');
+COMMIT;
+"@ | docker exec -i oracle-free-dev sqlplus -s "/ as sysdba"
+
+PS D:\Oracle-Containerized-Platform> @'
+INSERT INTO app_user.app_events (event_source, message) VALUES ('kill-test', 'UNCOMMITTED-ROW');
+'@ | docker exec -i oracle-free-dev bash -c "cat > /tmp/uncommitted.sql"
+
+PS D:\Oracle-Containerized-Platform> docker exec -d -e ORACLE_PDB_SID=FREEPDB1 oracle-free-dev bash -c "(cat /tmp/uncommitted.sql; sleep 900) | sqlplus -s '/ as sysdba'"
+
+PS D:\Oracle-Containerized-Platform> Start-Sleep -Seconds 5
+PS D:\Oracle-Containerized-Platform> "SELECT COUNT(*) AS active_transactions FROM v`$transaction;" | docker exec -i oracle-free-dev sqlplus -s "/ as sysdba"
+
+PS D:\Oracle-Containerized-Platform> @"
+ALTER SESSION SET CONTAINER = FREEPDB1;
+SELECT COUNT(*) AS committed_visible FROM app_user.app_events WHERE message = '$tokC';
+SELECT COUNT(*) AS uncommitted_visible_to_others FROM app_user.app_events WHERE message = 'UNCOMMITTED-ROW';
+"@ | docker exec -i oracle-free-dev sqlplus -s "/ as sysdba"
+
+PS D:\Oracle-Containerized-Platform> $t = Get-Date
+PS D:\Oracle-Containerized-Platform> docker kill oracle-free-dev
+>> "@ | docker exec -i oracle-free-dev sqlplus -s "/ as sysdba"
+
+Session altered.
+
+
+1 row created.
+
+
+Commit complete.
+
+PS D:\Oracle-Containerized-Platform> @'
+>> INSERT INTO app_user.app_events (event_source, message) VALUES ('kill-test', 'UNCOMMITTED-ROW');
+>> '@ | docker exec -i oracle-free-dev bash -c "cat > /tmp/uncommitted.sql"
+PS D:\Oracle-Containerized-Platform> docker exec -d -e ORACLE_PDB_SID=FREEPDB1 oracle-free-dev bash -c "(cat /tmp/uncommitted.sql; sleep 900) | sqlplus -s '/ as sysdb
+a'"
+PS D:\Oracle-Containerized-Platform> Start-Sleep -Seconds 5
+PS D:\Oracle-Containerized-Platform> "SELECT COUNT(*) AS active_transactions FROM v`$transaction;" | docker exec -i oracle-free-dev sqlplus -s "/ as sysdba"
+
+ACTIVE_TRANSACTIONS
+-------------------
+                  1
+
+PS D:\Oracle-Containerized-Platform> @"
+>> ALTER SESSION SET CONTAINER = FREEPDB1;
+>> SELECT COUNT(*) AS committed_visible FROM app_user.app_events WHERE message = '$tokC';
+>> SELECT COUNT(*) AS uncommitted_visible_to_others FROM app_user.app_events WHERE message = 'UNCOMMITTED-ROW';
+>> "@ | docker exec -i oracle-free-dev sqlplus -s "/ as sysdba"
+
+Session altered.
+
+
+COMMITTED_VISIBLE
+-----------------
+                1
+
+
+UNCOMMITTED_VISIBLE_TO_OTHERS
+-----------------------------
+                            0
+
+PS D:\Oracle-Containerized-Platform> $t = Get-Date
+PS D:\Oracle-Containerized-Platform> docker kill oracle-free-dev
+oracle-free-dev
+PS D:\Oracle-Containerized-Platform> do {
+  Start-Sleep -Seconds 2
+  $s = docker inspect --format "{{.State.Status}} health={{.State.Health.Status}} restarts={{.RestartCount}} exit={{.State.ExitCode}}" oracle-free-dev
+  $el = [math]::Round(((Get-Date) - $t).TotalSeconds)
+  Write-Host ("{0,4} s  {1}" -f $el, $s)
+} until ((($s -match "running health=healthy") -and ($el -gt 6)) -or (($s -match "^exited") -and ($el -gt 40)) -or ($el -gt 240))
+   4 s  exited health=unhealthy restarts=0 exit=137
+   6 s  exited health=unhealthy restarts=0 exit=137
+   8 s  exited health=unhealthy restarts=0 exit=137
+  10 s  exited health=unhealthy restarts=0 exit=137
+  13 s  exited health=unhealthy restarts=0 exit=137
+  15 s  exited health=unhealthy restarts=0 exit=137
+  17 s  exited health=unhealthy restarts=0 exit=137
+  19 s  exited health=unhealthy restarts=0 exit=137
+  22 s  exited health=unhealthy restarts=0 exit=137
+  24 s  exited health=unhealthy restarts=0 exit=137
+  26 s  exited health=unhealthy restarts=0 exit=137
+  28 s  exited health=unhealthy restarts=0 exit=137
+  31 s  exited health=unhealthy restarts=0 exit=137
+  33 s  exited health=unhealthy restarts=0 exit=137
+  35 s  exited health=unhealthy restarts=0 exit=137
+  38 s  exited health=unhealthy restarts=0 exit=137
+  40 s  exited health=unhealthy restarts=0 exit=137
+  42 s  exited health=unhealthy restarts=0 exit=137
+PS D:\Oracle-Containerized-Platform> "Time from kill to the last reading (s): " + $el
+Time from kill to the last reading (s): 42
+PS D:\Oracle-Containerized-Platform> @"
+ALTER SESSION SET CONTAINER = FREEPDB1;
+SELECT COUNT(*) AS committed_after FROM app_user.app_events WHERE message = '$tokC';
+SELECT COUNT(*) AS uncommitted_after FROM app_user.app_events WHERE message = 'UNCOMMITTED-ROW';
+SELECT COUNT(*) AS customers FROM app_user.customers;
+SELECT COUNT(*) AS orders FROM app_user.orders;
+"@ | docker exec -i oracle-free-dev sqlplus -s "/ as sysdba"
+
+PS D:\Oracle-Containerized-Platform> @"
+ALTER SESSION SET CONTAINER = FREEPDB1;
+SELECT COUNT(*) AS committed_after FROM app_user.app_events WHERE message = '$tokC';
+SELECT COUNT(*) AS uncommitted_after FROM app_user.app_events WHERE message = 'UNCOMMITTED-ROW';
+SELECT COUNT(*) AS customers FROM app_user.customers;
+SELECT COUNT(*) AS orders FROM app_user.orders;
+"@ | docker exec -i oracle-free-dev sqlplus -s "/ as sysdba"
+
+PS D:\Oracle-Containerized-Platform> docker start oracle-free-dev
+
+PS D:\Oracle-Containerized-Platform> $tStart = Get-Date
+PS D:\Oracle-Containerized-Platform> do { Start-Sleep -Seconds 2; $h = docker inspect --format "{{.State.Health.Status}}" oracle-free-dev } until ($h -eq "healthy" -or ((Get-Date) - $tStart).TotalMinutes -gt 10)
+PS D:\Oracle-Containerized-Platform> "Docker status: $h"
+Docker status: healthy
+PS D:\Oracle-Containerized-Platform> "Time from docker start to healthy (s): " + [math]::Round(((Get-Date) - $tStart).TotalSeconds)
+Time from docker start to healthy (s): 22
+PS D:\Oracle-Containerized-Platform> "Time from the kill to healthy (s): " + [math]::Round(((Get-Date) - $t).TotalSeconds)
+Time from the kill to healthy (s): 719
+PS D:\Oracle-Containerized-Platform> @"
+ALTER SESSION SET CONTAINER = FREEPDB1;
+SELECT COUNT(*) AS committed_after FROM app_user.app_events WHERE message = '$tokC';
+SELECT COUNT(*) AS uncommitted_after FROM app_user.app_events WHERE message = 'UNCOMMITTED-ROW';
+SELECT COUNT(*) AS customers FROM app_user.customers;
+SELECT COUNT(*) AS orders FROM app_user.orders;
+"@ | docker exec -i oracle-free-dev sqlplus -s "/ as sysdba"
+
+PS D:\Oracle-Containerized-Platform> $hc = wsl bash -c "bash scripts/health-check.sh 2>&1"
+PS D:\Oracle-Containerized-Platform> $hc | Select-String -Pattern "FAIL|HEALTH OK"
+
+HEALTH OK: all checks passed in 4s
+
+
+PS D:\Oracle-Containerized-Platform> "Health exit code: " + $LASTEXITCODE
+Health exit code: 0
+PS D:\Oracle-Containerized-Platform> $alert = docker exec oracle-free-dev find /opt/oracle -name alert_FREE.log
+PS D:\Oracle-Containerized-Platform> $alert
+/opt/oracle/diag/rdbms/free/FREE/trace/alert_FREE.log
+PS D:\Oracle-Containerized-Platform> docker exec oracle-free-dev grep -i -E "crash recovery|instance recovery" $alert
+
+PS D:\Oracle-Containerized-Platform> docker exec oracle-free-dev rm -f /tmp/uncommitted.sql
+
+PS D:\Oracle-Containerized-Platform> docker inspect --format "RestartCount={{.RestartCount}} ExitCode={{.State.ExitCode}}" oracle-free-dev
+
+PS D:\Oracle-Containerized-Platform> Stop-Transcript
+**********************
+Fin de la transcription Windows PowerShell
+Heure de fin : 20261210202558
+**********************
