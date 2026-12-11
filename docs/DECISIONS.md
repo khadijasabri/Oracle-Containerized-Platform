@@ -314,3 +314,26 @@ Values below were measured before the Docker cleanup described above.
 | Time from docker start to healthy after SIGKILL, with crash recovery (single run, 2 s polling) | 22 s |
 | Duration of backup.sh (4 runs: 114, 107, 93, 130 s) | 93 s to 130 s |
 | Duration of restore.sh (2 runs: 75 s dry run, 91 s after the loss of the volumes) | 75 s to 91 s |
+
+## Abrupt kill test: follow-up (2026-12-11)
+
+| ID | Type | Description | Evidence |
+|----|------|-------------|----------|
+| O-38 | Observation | The alert log contains exactly one "Beginning crash recovery of 1 threads", timestamped 2026-12-10T20:23:56.832239+00:00 right after ALTER DATABASE OPEN; it falls after the 20:04:03 backup and fits the start of this test, but the exact time of the kill and of docker start was not recorded, so the link rests on the uniqueness of the entry; this settles O-35 only partly | docker exec oracle-free-dev grep -n -B3 "Beginning crash recovery" |
+| O-39 | Observation | After docker exec oracle-free-dev kill -9 1 the container was running, healthy, restarts 0, exit code 0; probable cause: the signal had no effect on process 1 of its own container; to be confirmed with the StartedAt time; a real crash of the main process was not tested | terminal history |
+
+## Abrupt kill test: confirmation (2026-12-11)
+
+| ID | Type | Description | Evidence |
+|----|------|-------------|----------|
+| O-40 | Observation | StartedAt of the container is 2026-12-10T20:23:47Z, the time of docker start, so docker exec kill -9 1 did not restart it (O-39 confirmed); the crash recovery recorded at 20:23:56Z comes 9 s after this start and is the only crash recovery message of the alert log, which links it to the start that followed the SIGKILL (O-38 settled) | terminal history |
+
+## Network isolation (2026-12-11)
+
+| ID | Type | Description | Evidence |
+|----|------|-------------|----------|
+| T-32 | Test passed | From the project network (oracle-platform_oracle-net) a throw-away container resolves oracle-db and reaches port 1521, by name and by address (positive controls); from the default Docker network the name is not resolved and the address is not reachable on port 1521 (timeout of 5 s) | docs/screenshots/35a-network-isolation.png, 35b-network-isolation-ip.png |
+| T-33 | Test passed | The database port is published on 127.0.0.1:1522 only (PortBindings, docker port, Get-NetTCPConnection shows 127.0.0.1); a TCP test through the local network address of the PC on port 1522 fails while 127.0.0.1 succeeds; oracle19c, outside this project, is published on all interfaces (empty HostIp), as a contrast | docs/screenshots/35a-network-isolation.png, 35b-network-isolation-ip.png |
+| T-34 | Test passed | The one-shot service backup-init has NetworkMode none (no network) | docs/screenshots/35a-network-isolation.png |
+| O-41 | Observation | The test from the default network cannot tell a refusal from a timeout (both print NOT-REACHABLE); the mechanism of the block (Docker Desktop runs its networks in a virtual machine) was not examined; the by-name test fails earlier, on name resolution | docs/screenshots/35a-network-isolation.png |
+| L-18 | Limitation | Isolation was tested only from containers on the same machine; no test from another machine; a local container still reaches the published port through host.docker.internal (O-25); no firewall rule was examined | docs/DECISIONS.md |
