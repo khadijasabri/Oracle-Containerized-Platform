@@ -1,8 +1,8 @@
-# Containerized Oracle Database Platform 
+# Containerized Oracle Database Platform
 
 A reproducible Oracle AI Database 26ai Free environment described entirely by code: Docker Compose,
 persistent storage, automated initialization, a health check, a Python test application, an SQLcl
-client, and a documented backup and restore procedure.
+client, test scripts, and a documented backup and restore procedure.
 
 Individual project for the Oracle Database Administration course.
 
@@ -29,8 +29,8 @@ network oracle-net (dedicated); host port 127.0.0.1:ORACLE_HOST_PORT -> 1521
 ## Prerequisites (versions used for the tests)
 
 - Windows 11, PowerShell 5.1, Docker Desktop 4.50.0 (Engine 28.5.1, Compose v2.40.3), Git 2.49.0
-- WSL 2 with Ubuntu and access to Docker from WSL (`wsl -e docker version` must answer): the backup and
-  restore scripts are started with `wsl bash`
+- WSL 2 with Ubuntu and access to Docker from WSL (`wsl -e docker version` must answer): the backup,
+  restore, health check and persistence scripts are started with `wsl bash`
 - Docker saw 8 CPUs and about 7.7 GiB of RAM; Oracle Free uses at most 2 GB of RAM
 - At least 20 GB of free disk (measured: Oracle image 13.8 GB, database volume 4.69 GB, plus the Python and SQLcl images)
 - The first image pull took 39 min 27 s on the author's connection; later starts need no download
@@ -112,7 +112,13 @@ docker run --rm -it container-registry.oracle.com/database/sqlcl:26.3.0 app_user
 docker compose --profile app run --rm app
 # SQLcl smoke test (prints SQLCL TEST OK, exit code 0)
 cmd /c "docker compose --profile tools run --rm -T --entrypoint sh sqlcl /opt/oracle/sql_scripts/sqlcl-run.sh /opt/oracle/sql_scripts/connection-test.sql < NUL 2>&1"
+# Read-only health report: one PASS or FAIL line per check, exit code 0 only if everything passes
+wsl bash scripts/health-check.sh
+# Persistence test: removes the container (never the volumes), recreates it, checks the data
+wsl bash scripts/persistence-test.sh
 ```
+
+Run each `wsl` command on its own line: `wsl` reads the console input.
 
 ## Persistence
 
@@ -155,6 +161,27 @@ The data written after the last backup is lost: the recovery point is the time o
 - Never run `docker compose down -v` without checking the project name first
   (`docker compose config | Select-String "^name:"`): it deletes that project's volumes.
 - `.gitattributes` keeps the `.sh`, `.sql`, `.yml` and `.py` files in LF; a CRLF script fails inside the container.
+- After a crash or a `docker kill`, Docker did not restart the container in the test: run
+  `docker start oracle-free-dev`, wait for "healthy", then `wsl bash scripts/health-check.sh`.
+- Use one shell for Compose commands: `docker compose up -d` run from WSL after PowerShell (or the reverse)
+  recreated the container in the test; the volumes were kept.
+
+## Measured results
+
+Single runs on the author's machine, polled every 2 to 3 s, unless stated; sources and limits are in `docs/DECISIONS.md`.
+
+| Measure | Value |
+|---|---|
+| Time to healthy, existing volumes | 18 to 38 s (6 runs) |
+| Time to healthy, new volumes | 28, 52 and 117 s (3 runs) |
+| Clean stop of the database container | 4.5 to 20.3 s (4 runs) |
+| Readiness marker removed: detected by Docker / by `health-check.sh` | 45 s / about 1 s |
+| Repair of the readiness marker (back to healthy) | 19 s |
+| `backup.sh` (4 runs) / `restore.sh` (2 runs) | 93 to 130 s / 75 and 91 s |
+| Loss of both volumes: rebuild and restore (recovery time, target 600 s) | 271 s |
+| `docker start` to healthy after `docker kill` | 22 s |
+| Clean clone from GitHub, then healthy | 6.8 s, then 52 s |
+| Database container memory shortly after start (instant value) | about 2.52 GiB |
 
 ## Repository layout
 
@@ -164,7 +191,7 @@ docker-compose.yml   services, volumes, network, secrets, health check
 init/startup/        orchestrator run by the image at every start (idempotent)
 init/sql/            01 user, 02 tables, 03 seed data, 04 backup directory, 99 verification
 app/                 Python test application (Dockerfile, app.py, requirements.txt)
-scripts/             backup.sh, restore.sh
+scripts/             backup.sh, restore.sh, health-check.sh, persistence-test.sh
 tests/               SQLcl smoke test and its runner
 backups/             local backups (ignored by Git)
 docs/                DECISIONS.md (decisions, tests, measurements), screenshots/, test-results/
@@ -174,7 +201,10 @@ docs/                DECISIONS.md (decisions, tests, measurements), screenshots/
 
 - Passwords come from `.env` (ignored by Git) and are given to the containers as secret files, not as
   environment variables or image content; checked on the database image, the application image and the logs.
-- The port is published on 127.0.0.1 only, and the services share a dedicated network.
+- The database port is published on 127.0.0.1 only; a connection through the local network address of the PC
+  failed, and the services share a dedicated network.
+- From the default Docker network, the database name is not resolved and its address on port 1521 is not
+  reachable (tested on one machine; the mechanism of the block was not examined).
 - The application user has CREATE SESSION, CREATE TABLE and CREATE SEQUENCE only; creating a user is refused.
 - All data is fictitious test data.
 
@@ -182,9 +212,11 @@ docs/                DECISIONS.md (decisions, tests, measurements), screenshots/
 
 - Backups are started by hand: there is no schedule and no retention policy.
 - The backup is a logical export of one schema (no point-in-time recovery); RMAN was not tested.
+- A killed container is not restarted by Docker (tested with `docker kill`), and nothing runs the health
+  check periodically or sends an alert: after a crash a person must notice and start the container.
 - After a plain `docker compose restart`, a stale readiness marker can exist until the initialization restarts.
 - The SQLcl image runs as root; the Python base image is referenced by tag, not by digest.
-- Access to the published port from another machine was not tested.
+- Network isolation and the published port were not tested from another machine.
 - The tests were run by hand on one machine, with the images already downloaded.
 - Oracle Database Free: up to 2 CPUs, 2 GB of RAM, 12 GB of user data, no patches.
 
