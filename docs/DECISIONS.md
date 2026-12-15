@@ -337,3 +337,37 @@ Values below were measured before the Docker cleanup described above.
 | T-34 | Test passed | The one-shot service backup-init has NetworkMode none (no network) | docs/screenshots/35a-network-isolation.png |
 | O-41 | Observation | The test from the default network cannot tell a refusal from a timeout (both print NOT-REACHABLE); the mechanism of the block (Docker Desktop runs its networks in a virtual machine) was not examined; the by-name test fails earlier, on name resolution | docs/screenshots/35a-network-isolation.png |
 | L-18 | Limitation | Isolation was tested only from containers on the same machine; no test from another machine; a local container still reaches the published port through host.docker.internal (O-25); no firewall rule was examined | docs/DECISIONS.md |
+
+## Previous manual environment: facts observed (2026-12-13)
+
+| ID | Type | Description | Evidence |
+|----|------|-------------|----------|
+| E-04 | Environment | The earlier environment was assembled by hand: D:\OracleDocker holds a folder named docker-images (last write 2026-10-19) and log_script.txt (230482 bytes, 2026-11-15); the image oracle/database:19.3.0-se2 was built locally (docker history shows the build arguments SLIMMING=true and INSTALL_FILE_1=LINUX.X6..., a layer of 6.24 GB and one of 733 MB, and a HEALTHCHECK); container oracle19c created 2026-10-25T17:35:44Z, restart policy no, port 1521 published on all interfaces, environment variable ORACLE_PWD present (name only; value not displayed). The content of the docker-images folder and of the log was not examined | terminal history |
+| O-42 | Observation | The first four commands of this session failed with "error during connect ... dockerDesktopLinuxEngine": the Docker Desktop engine was not running; they succeeded once it was started; cause of the stop not established (the date had changed since the previous session) | terminal history |
+
+## Previous manual environment: additional readings (2026-12-13)
+
+| ID | Type | Description | Evidence |
+|----|------|-------------|----------|
+| O-43 | Observation | The environment variable ORACLE_PWD of the container oracle19c has an empty value (length 0), like the variable in the image configuration; the password is therefore not visible in docker inspect, as for the platform (A5); how the password of oracle19c was supplied is not known | terminal history |
+| E-05 | Environment | The first folders of D:\OracleDocker\docker-images are .github, Archive, Contrib, GraalVM, NoSQL, OracleAccessManagement, OracleAnalytics and OracleBI, names consistent with a copy of Oracle's docker-images repository (not verified); log_script.txt contains no line with buildContainerImage (0 matches); the content of the log was not examined | terminal history |
+
+## Docker Desktop restart observation (2026-12-13)
+
+| ID | Type | Description | Evidence |
+|----|------|-------------|----------|
+| O-42 (updated) | Observation | The Docker engine was not running at the start of the session because Docker Desktop was closed; the student opened Docker Desktop manually (process start 16:30:31) before running the comparison commands; this known cause replaces the unexplained failure of the first four commands; why Docker Desktop was closed is not known | student statement, terminal history |
+| O-44 | Observation | After the manual start of Docker Desktop, with no command run on the containers, oracle-free-dev (restart: unless-stopped) was running again and healthy (StartedAt 2026-12-13T16:30:54Z, 23 s after the Docker Desktop process started if the PC clock is UTC; docker ps showed Up 4 minutes at 16:35 UTC), while oracle19c (policy no), which the student had started the day before for a lab, showed Exited (255) 4 minutes ago and was not restarted; one occurrence, about a stop of Docker itself, not about docker kill (O-33) | student statement, terminal history |
+| O-45 | Observation | Measurement conditions differ between runs: oracle19c was running during the first start (28 s, 2026-12-03) and during the rebuild after the incident (117 s, 2026-12-05), and stopped during the clean clone test (52 s), the persistence script (27 s) and the kill test (22 s); competition for memory and disk may explain part of the spread of O-02, O-16 and O-22; not tested, and mixed with the difference between new and kept volumes; the repeated measurements are taken with oracle19c stopped | terminal history, docker ps and docker stats outputs |
+
+## Repeated start-up measurements (2026-12-13)
+
+| ID | Type | Description | Evidence |
+|----|------|-------------|----------|
+| D-27 | Decision | scripts/measure-startup.sh repeats a start-up N times in two modes (stop-start: docker stop then docker start; recreate: docker compose down without -v then up -d); a warm-up docker compose up -d runs first, so that the one-off recreation when switching from PowerShell to WSL (O-31) stays out of the figures; the timer runs from the end of the stop to the healthy status, polled every second; one CSV row per run goes to docs/test-results/startup-measurements.csv | scripts/measure-startup.sh |
+| T-35 | Test passed | stop-start, 5 runs (batch 20261213T225305Z): healthy after the start in 27.3, 11.9, 10.8, 13.3 and 16.3 s (mean 15.9, min 10.8, max 27.3); docker stop took 14.1, 4.5, 111.4, 111.3 and 9.7 s (mean 50.2) | docs/screenshots/36a-startup-measurements.png, docs/test-results/startup-measurements.csv |
+| T-36 | Test passed | recreate, 5 runs (batch 20261213T225916Z): healthy after up in 23.9, 23.9, 24.3, 24.4 and 25.1 s (mean 24.3, spread 1.2 s); down took 6.9, 8.8, 9.5, 9.0 and 6.6 s (mean 8.2); memory right after healthy 2.13 to 2.15 GiB here and 1.98 to 2.41 GiB over the 10 runs (instant values, limit 7.679 GiB) | docs/screenshots/36a-startup-measurements.png, 36b-startup-csv.png, docs/test-results/startup-measurements.csv |
+| O-46 | Observation | Two consecutive docker stop calls (runs 3 and 4 of stop-start) took 111.4 and 111.3 s against 4.5 to 20.3 s in earlier runs and 6.6 to 9.5 s for compose down; this is below the 120 s stop_grace_period of D-12 if that value is the one applied (not verified); with the default 10 s of Docker they would probably have been interrupted; the state of the database after these stops was not checked and the cause of the delay is not established | docs/test-results/startup-measurements.csv |
+| O-47 | Observation | The two modes measure different operations (start of an existing container against creation of a new one by Compose, which also runs backup-init), so their means are not comparable; the recreate series is regular (1.2 s spread), the stop-start series is not (10.8 to 27.3 s); the 1 s polling of the script is finer than the 2 to 3 s polling of earlier entries (O-02, O-22) | docs/test-results/startup-measurements.csv |
+| O-48 | Observation | Whether oracle19c was stopped during these measurements, as planned in O-45, is not shown by the outputs (docker ps was not run before them); to be confirmed by the student | terminal history |
+| E-06 | Environment | D:\OracleDocker\docker-images contains a .git folder and OracleDatabase\SingleInstance\dockerfiles\19.3.0 with the Dockerfile, build and run scripts, Checksum.se2, db_inst.rsp and the archive LINUX.X64_193000_db_home.zip of 3059705302 bytes (about 3.06 GB); consistent with a clone of Oracle's docker-images repository plus a manually downloaded installation archive; not verified: no download or build command was found and log_script.txt has no buildContainerImage line | terminal history |

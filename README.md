@@ -172,16 +172,16 @@ Single runs on the author's machine, polled every 2 to 3 s, unless stated; sourc
 
 | Measure | Value |
 |---|---|
-| Time to healthy, existing volumes | 18 to 38 s (6 runs) |
+| Time to healthy, existing volumes | 18 to 38 s (6 single runs); repeated: 10.8 to 27.3 s, mean 15.9 s (5 runs, stop and start) and 23.9 to 25.1 s, mean 24.3 s (5 runs, down and up) |
 | Time to healthy, new volumes | 28, 52 and 117 s (3 runs) |
-| Clean stop of the database container | 4.5 to 20.3 s (4 runs) |
+| Stop of the database container | 4.5 to 111.4 s (9 runs, two of them 111 s) |
 | Readiness marker removed: detected by Docker / by `health-check.sh` | 45 s / about 1 s |
 | Repair of the readiness marker (back to healthy) | 19 s |
 | `backup.sh` (4 runs) / `restore.sh` (2 runs) | 93 to 130 s / 75 and 91 s |
 | Loss of both volumes: rebuild and restore (recovery time, target 600 s) | 271 s |
 | `docker start` to healthy after `docker kill` | 22 s |
 | Clean clone from GitHub, then healthy | 6.8 s, then 52 s |
-| Database container memory shortly after start (instant value) | about 2.52 GiB |
+| Database container memory shortly after start (instant value) | 1.98 to 2.41 GiB right after healthy (10 repeated runs); about 2.52 GiB at the first start |
 
 ## Repository layout
 
