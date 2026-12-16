@@ -54,7 +54,7 @@ do { Start-Sleep -Seconds 2; $h = docker inspect --format "{{.State.Health.Statu
 
 Use the value of `ORACLE_CONTAINER_NAME` instead of `oracle-free-dev` if you changed it.
 "healthy" means the database is open and the initialization scripts have finished.
-Measured time to healthy: 18 to 38 s with existing volumes, 28 to 117 s with new volumes.
+Measured time to healthy: 18 to 38 s with existing volumes, 28 and 52 s with new volumes.
 
 ## Configuration (`.env`)
 
@@ -173,7 +173,7 @@ Single runs on the author's machine, polled every 2 to 3 s, unless stated; sourc
 | Measure | Value |
 |---|---|
 | Time to healthy, existing volumes | 18 to 38 s (6 single runs); repeated: 10.8 to 27.3 s, mean 15.9 s (5 runs, stop and start) and 23.9 to 25.1 s, mean 24.3 s (5 runs, down and up) |
-| Time to healthy, new volumes | 28, 52 and 117 s (3 runs) |
+| Time to healthy, new volumes | 28 and 52 s (2 runs; the 117 s of the loss test count from the start of down -v and include manual pauses, see O-49 in docs/DECISIONS.md) |
 | Stop of the database container | 4.5 to 111.4 s (9 runs, two of them 111 s) |
 | Readiness marker removed: detected by Docker / by `health-check.sh` | 45 s / about 1 s |
 | Repair of the readiness marker (back to healthy) | 19 s |
