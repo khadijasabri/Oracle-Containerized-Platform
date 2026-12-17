@@ -26,6 +26,14 @@ docker compose
 network oracle-net (dedicated); host port 127.0.0.1:ORACLE_HOST_PORT -> 1521
 ```
 
+Architecture diagrams (`docs/architecture/`):
+
+- [01 Technical architecture](docs/architecture/01-architecture.png)
+- [02 Deployment](docs/architecture/02-deployment.png)
+- [03 Sequence: start-up and readiness](docs/architecture/03-sequence-startup.png)
+- [04 Sequence: loss of both volumes and recovery](docs/architecture/04-sequence-recovery.png) (the 117 s are counted from the start of `down -v`)
+- [05 Activity: initialization orchestrator](docs/architecture/05-activity-orchestrator.png)
+
 ## Prerequisites (versions used for the tests)
 
 - Windows 11, PowerShell 5.1, Docker Desktop 4.50.0 (Engine 28.5.1, Compose v2.40.3), Git 2.49.0
@@ -54,7 +62,7 @@ do { Start-Sleep -Seconds 2; $h = docker inspect --format "{{.State.Health.Statu
 
 Use the value of `ORACLE_CONTAINER_NAME` instead of `oracle-free-dev` if you changed it.
 "healthy" means the database is open and the initialization scripts have finished.
-Measured time to healthy: 18 to 38 s with existing volumes, 28 and 52 s with new volumes.
+Times to healthy depend on the situation and must not be merged: 28 s (first deployment) and 52 s (clean clone) with new volumes; with existing volumes, see the series in [Measured results](#measured-results). The 117 s printed in the loss test count from the start of `down -v` and are not a start-up time.
 
 ## Configuration (`.env`)
 
@@ -227,7 +235,7 @@ screenshots are in `docs/screenshots/` and raw outputs in `docs/test-results/`.
 
 ## License and references
 
-The database image is distributed under the Oracle Free Use Terms and Conditions (included in the image).
+The database image is distributed under licence terms published by Oracle with the image. These terms were not reviewed in detail for this project; only the resource limits of the edition were checked (see the Oracle pages below). The sources opened and checked are recorded in `docs/REFERENCES.md`.
 
 - https://container-registry.oracle.com/ords/ocr/ba/database/free
 - https://www.oracle.com/database/free/faq/
