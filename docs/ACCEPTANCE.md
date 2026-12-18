@@ -1,7 +1,7 @@
 # Acceptance matrix
 
 Status of every requirement of Project 20 and of the general project guidelines, with the evidence in this
-repository. Status date: 2026-12-17 (repository at commit `455bfd4`). IDs (D, T, O, L, P, E, V, G, R, A) refer to the entries of
+repository. Status date: 2026-12-18 (repository at commit `ae68607`). IDs (D, T, O, L, P, E, V, G, R, A) refer to the entries of
 `docs/DECISIONS.md`; screenshots are in `docs/screenshots/` and raw outputs in `docs/test-results/`.
 
 Status values:
@@ -41,49 +41,45 @@ Status values:
 | Least privilege | Proven | D-18, T-01, D-09; `docs/screenshots/10-least-privilege-test.png` | The SQLcl image runs as root (L-12) |
 | Credentials and connection parameters secured | Proven | A5 above | None beyond A5 |
 | Log important operations | Partial | PLATFORM-INIT lines, `docs/test-results/backup-log-2026-12-05.txt`, `docs/DECISIONS.md` | No database auditing |
-| Oracle licensing and terms of use | Partial | E-02, README section "License and references" | To be developed in the report |
+| Oracle licensing and terms of use | Proven with limits | E-02, README section "License and references", report section 6.1 | The licence terms were not reviewed in detail; the report says so and states only what the author checked |
 | Test data only | Proven | `init/sql/03-insert-data.sql` (fictitious customers and orders) | None |
 | Separate environments | Partial | T-21 (second copy with its own project name, port and volumes) | No development, test and production separation |
-| Main security risks identified | Partial | O-25, L-12, L-17, L-18 | The risk analysis (for example local SYSDBA access through docker exec) is to be written in the report |
+| Main security risks identified | Proven with limits | O-25, L-12, L-17, L-18; report section 14.3 (table of risks and residual exposure, including local SYSDBA access through docker exec) | Qualitative analysis; no formal security audit |
 | Indicators defined before the tests | Partial | D-17 (RTO, RPO and integrity defined before the restore test) | Startup time, MTTD and MTTR were measured before a formal definition |
 | Actual results supported by evidence | Proven with limits | T-07, T-08, T-16, T-28, T-31, T-35, T-36 and the table "Measured results" of `README.md` | Most results are single runs polled every 2 to 3 s; the two repeated series are polled every 1 s (D-27) and have 5 runs each. Unexplained variations: O-02, O-22, O-46 (two stops of 111 s); whether `oracle19c` was stopped during the repeated runs is not confirmed (O-48) |
 | CPU, memory and storage consumption | Partial | Memory: 2.522 GiB about 11 s after the first start (journal, first deployment) and 2.523 GiB on the clean clone, 27 s after start (`docs/screenshots/30b-clean-clone-deploy.png`); 1.98 to 2.41 GiB right after healthy over the 10 repeated runs and 2.13 to 2.15 GiB after recreation (T-36, `docs/test-results/startup-measurements.csv`); Docker limit 7.679 GiB; volume 4.69 GB; image 13.8 GB | Memory values are instant observations, not a benchmark under load. The only CPU value is one instant `docker stats` reading of 128.67 % on the clone during start-up (`30b`), which is not a measure of load; no CPU or memory measure under load |
-| Comparison before and after the solution | Not done | None yet | To be written in the report as a qualitative comparison (steps of the manual oracle19c installation against `docker compose up`). No setup time of oracle19c was ever measured, so no figure is given or invented |
+| Comparison before and after the solution | Proven with limits | Report section 14.2 (qualitative comparison of the manual oracle19c installation with `docker compose up`) | Qualitative only: no setup time of oracle19c was ever measured, so no figure is given or invented |
 | At least one relevant incident | Proven | T-07, T-16, T-28, T-31 | Incidents are simulated or provoked, not spontaneous |
-| Realistic business scenario | Partial | T-20 (a new developer clones the repository and gets a working database) | The demonstration scenario is to be written for the screencast |
+| Realistic business scenario | Proven with limits | T-20 (a new developer clones the repository and gets a working database); report section 10.1; the demonstration video follows the same scenario | The video is delivered separately from the repository |
 | Individual project confirmed | Proven | D-01 | None |
-| Acknowledgement of the use of AI tools | Not done | None | To be written in the report |
+| Acknowledgement of the use of AI tools | Proven | Report section 3.5 and Appendix A | None |
 
 ## 4. Deliverables
 
 | Deliverable | Status | Evidence or plan |
 |---|---|---|
-| Technical report (PDF, 25 to 40 pages, English, 16 sections) | Partial | Draft v0, not validated, outside the repository: sections 2 to 8 written with the five diagrams; sections 9 to 15, the appendix on AI tools and the cover fields are placeholders. To be completed from this matrix and `docs/DECISIONS.md` |
-| Presentation (12 to 15 slides, 10 minutes including questions, R-06) | Partial | Draft outside the repository: 14 slides (12 presented, slides 12 and 13 hidden) and speaker notes estimated at 6 min 23 s. Four statements still to align with the evidence (slides 4, 8, 10, 14); not yet rehearsed aloud |
+| Technical report (PDF, 25 to 40 pages, English, 16 sections) | Proven with limits | `report/Projet20_Sabri_Khadija.pdf`: 16 sections and appendices, 46 pages in total with the front matter and appendices (about 33 pages of body text); the 11 references were opened by the student on 2026-12-16 (R-05, `docs/REFERENCES.md`) | Not reviewed by the professor; evidence limits O-02/O-22, O-46, O-48 and T-06 are declared in the report |
+| Presentation (12 to 15 slides, 10 minutes including questions, R-06) | Proven | `presentation/Project20-defense-final.pptx`: 12 presented slides and 1 hidden backup slide (deployment diagram), with speaker notes (about 6 minutes by word count); rehearsed aloud by the student before the defense | The duration of the rehearsals is not recorded in the repository |
 | Source code and executable scripts | Proven | `docker-compose.yml`, `init/`, `app/`, `scripts/`, `tests/` |
-| Git repository with README and installation instructions | Proven with limits | `README.md`; diagrams added in `455bfd4`; report and presentation still to add; the host and user names of `incident-transcript.txt` remain in the Git history (L-14) |
+| Git repository with README and installation instructions | Proven with limits | `README.md`; diagrams, report and presentation added in `ae68607`; the host and user names of `incident-transcript.txt` remain in the Git history (L-14) | The history was checked for the real passwords (none found); the file L-14 is kept as it is unless decided otherwise |
 | Persistence test reports | Proven | T-09, T-29, T-31 |
-| Working demonstration: video (OBS Studio or ApowerREC, English voice-over, 20 minutes maximum, R-07) | Not done | The demonstration is delivered as a video, not live (R-06, A-03). Scenario and narration to be written from existing scripts and evidence; the long recovery is shown with a visible stopwatch and never presented as real time (R-02) |
+| Working demonstration: video (OBS Studio or ApowerREC, English voice-over, 20 minutes maximum, R-07) | Proven with limits | Demonstration video recorded with OBS Studio on 2026-12-18 in a separate clone (project `oracle-clone`, port 1523) and delivered outside the repository (R-06, A-03). It shows the new-developer deployment, initialization and health check, application and SQLcl connections, persistence, the readiness-marker incident, the backup, and the loss of both volumes with the restore | The values on screen come from a new single run and differ from the report (the report values remain the reference); the long waits are shortened with a visible stopwatch and are never presented as real time (R-02) |
 
 ## 5. Remaining work
 
-Documentary corrections (the evidence exists, only the text changes):
+Documentary corrections (done; the evidence existed, only the text changed):
 
-1. Diagram 04: relabel the 117 s message so that it cannot be read as a start-up time (O-49).
-2. `README.md`: present the time-to-healthy series separately (new volumes, kept volumes, repeated series) and link the five diagrams.
-3. `docs/DECISIONS.md`: note in R-07 that the screenshot of the professor's message is kept outside the repository by choice; record the decision on the video once A-03 is answered. No entry is erased.
-4. `docs/REFERENCES.md`: add to the repository after the student's validation (R-05).
-5. Presentation: align slides 4, 8, 10 and 14 with the evidence.
-6. `incident-transcript.txt` (L-14): anonymize in a new commit or keep as is; to be decided.
+1. Diagram 04: the 117 s message is relabelled so that it cannot be read as a start-up time (O-49).
+2. `README.md`: the time-to-healthy series are presented separately and the five diagrams are linked.
+3. `docs/DECISIONS.md`: R-07 and O-48 clarified (entries are not erased).
+4. `docs/REFERENCES.md`: added to the repository after the student's validation (R-05).
+5. Presentation: slides 4, 8, 10 and the conclusion aligned with the evidence.
 
-Unfinished deliverables:
+Deliverables: report, presentation, scripts, repository and demonstration video are complete. `incident-transcript.txt` (L-14) is kept as it is; the host and user names remain in the Git history and this is a declared limit.
 
-1. Technical report: sections 9 to 15, appendix on the use of AI tools, cover fields; before and after comparison, qualitative only.
-2. Presentation: rehearsal aloud, within 10 minutes including questions.
-3. Demonstration video, up to 20 minutes.
-4. Final archive: without `.env` and `.dmp` files; Git history checked for credentials (done at `455bfd4`, to repeat at the last commit).
+Before delivery: build the final archive without `.env` and `.dmp` files and repeat the Git history check for credentials at the last commit (done at `ae68607`).
 
-Declared limits, kept as limitations in the report unless time allows more:
+Declared limits, kept as limitations in the report:
 
 - RMAN not tested (L-11); backups started by hand, no schedule or retention (L-07, L-10).
 - No automatic detection or restart after a crash (L-17).
