@@ -86,4 +86,4 @@ Declared limits, kept as limitations in the report:
 - No measure of CPU or load behaviour; memory values are observations.
 - No reproduction by another person or on another machine (L-13).
 
-Question still open: whether the video is played during the 10 minutes or viewed beforehand (A-03).
+Question A-03 (closed): according to the student, the professor answered that the video is not played during the 10-minute presentation.
